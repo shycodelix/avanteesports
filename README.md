@@ -349,10 +349,9 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, parser fixtures, theme contrast
 checks, lint, typecheck and the production build on every pull request and push to
 `main`. It also checks out the Avante Engine revision pinned in `engine.lock.json`
 and runs the Engine test suite before site verification; no Engine runtime is
-bundled into the public site. ESLint currently runs from pinned `npm exec` tooling;
-it is not yet a lockfile-backed dev dependency, so `npm ci` does not install the
-linter itself. `npm run verify` chains the site checks locally and validates the
-Engine pin. Two reports run after the build: `npm run inventory` prints every page
+bundled into the public site. ESLint is a pinned `devDependencies` entry, so
+`npm ci` installs the linter and `npm run lint` runs `eslint .`. `npm run verify`
+chains the site checks locally and validates the Engine pin. Two reports run after the build: `npm run inventory` prints every page
 route with its rendering mode and metadata source, and `scripts/js-budgets.mjs`
 measures the gzipped client bundle against `docs/js-budgets.json` (see
 `docs/js-budgets.md` for why CI reports before it enforces).
@@ -574,7 +573,7 @@ budget.
 | `npm run env` | prints every variable the code reads with the file that reads it; `--check` fails on one missing from `.env.example` |
 | `npm run inventory` | prints each page route's rendering mode and metadata; `--check` fails on one missing from `docs/routes.md` |
 | `npm run audit:dom` | starts the built app with providers off (`npm run build` first) and asserts one `<h1>` per route, one `<main>`, an `en` `lang`, and a labelled `<nav>` per landmark, sampling the dynamic routes from `sitemap.xml`; a failure names the route and what it shipped wrong, and is a real regression in the page's structure, not a flake |
-| `npm run lint` | ESLint with the Next.js config. The toolchain is still run through pinned `npm exec` packages; dispatch the *Lock lint dependencies* workflow once and it is committed to the lockfile, after which the script is plain `eslint .` |
+| `npm run lint` | ESLint with the Next.js config, run from the pinned `devDependencies` (`eslint` 10.16.0 and `eslint-config-next` 16.4.6) that `npm ci` installs |
 | `node scripts/js-budgets.mjs` | gzipped client JS against `docs/js-budgets.json`; `--report` prints without failing |
 | `node scripts/dom-audit.mjs` | one `h1` and one `<main>` per page, labelled `<nav>`s, a stated `lang`, parseable JSON-LD, the unfurl tags on every indexed page (`og:image` and its alt, `twitter:image`, `twitter:card`, `og:title`, `og:url`, `og:description`; `noindex` pages exempt), and a 1200×630 PNG from every generated card; needs `npm run build` first, and CI runs it after verify |
 
