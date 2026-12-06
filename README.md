@@ -347,13 +347,15 @@ npm run typecheck  # tsc --noEmit
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, parser fixtures, theme contrast
 checks, lint, typecheck and the production build on every pull request and push to
-`main`. ESLint currently runs from pinned `npm exec` tooling; it is not yet a
-lockfile-backed dev dependency, so `npm ci` does not install the linter itself.
-`npm run verify` chains the same checks locally in the same order. Two reports run
-after the build: `npm run inventory` prints every page route with its rendering
-mode and metadata source, and `scripts/js-budgets.mjs` measures the gzipped
-client bundle against `docs/js-budgets.json` (see `docs/js-budgets.md` for why CI
-reports before it enforces).
+`main`. It also checks out the Avante Engine revision pinned in `engine.lock.json`
+and runs the Engine test suite before site verification; no Engine runtime is
+bundled into the public site. ESLint currently runs from pinned `npm exec` tooling;
+it is not yet a lockfile-backed dev dependency, so `npm ci` does not install the
+linter itself. `npm run verify` chains the site checks locally and validates the
+Engine pin. Two reports run after the build: `npm run inventory` prints every page
+route with its rendering mode and metadata source, and `scripts/js-budgets.mjs`
+measures the gzipped client bundle against `docs/js-budgets.json` (see
+`docs/js-budgets.md` for why CI reports before it enforces).
 
 **Vercel:** push to GitHub, import the repo, accept the detected Next.js preset —
 no build settings or rewrites are required. Set `NEXT_PUBLIC_SITE_URL=https://avanteesports.vercel.app`

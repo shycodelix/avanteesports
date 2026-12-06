@@ -1095,3 +1095,80 @@ and transfers, and device/screen-reader QA.
 - `docs/content-pipeline.md` records the two response shapes. CI for `61382fd`
   confirmed the logo-chain regression; the local `ccd595c` fix addresses it, but
   that commit has not reached GitHub, so no CI verdict exists for it or this pass.
+
+
+
+## Shipped — Avante Engine CI integration
+
+- Website CI reads the full Engine commit from `engine.lock.json`, checks out that
+  exact revision, verifies the checkout, and runs the Engine Rust, SDK and
+  WebAssembly artifact tests before the website verification steps.
+- The Engine source is not copied into the public site or included in its client
+  bundle. There is no public Engine route, runtime, or game UI.
+
+## Roadmap — next 20 items
+
+These are open follow-ups, not commitments or shipped work. Priorities can move
+when the stated source, device evidence or operator access arrives.
+
+### Engine & developer workflow
+
+1. **P1 — advance the Engine pin only to a passing revision.** Update the full
+   commit SHA and confirm the Engine suite passes before changing `engine.lock.json`.
+2. **P1 — define a stable SDK package contract.** Document supported exports,
+   TypeScript types and compatibility expectations before site tooling imports it.
+3. **P2 — align Node and Rust toolchains.** Keep local instructions and CI versions
+   in sync so an Engine failure can be reproduced without changing site runtime.
+4. **P2 — report artifact size changes in CI.** Compare generated WASM size with
+   the Engine's own budget and flag regressions before a pin is updated.
+5. **P2 — automate pin-update proposals.** Open reviewable changes only after the
+   candidate Engine revision passes its own CI; never auto-merge the update.
+
+### Website quality & accessibility
+
+6. **P1 — run core website flows with screen readers.** Check navigation, search,
+   account, matches and editorial pages with VoiceOver and desktop assistive tech.
+7. **P1 — capture responsive and zoom evidence.** Verify 320, 375, 768, 1024 and
+   1440 CSS-pixel widths at 75%, 100%, 150% and 200% browser zoom.
+8. **P1 — test touch navigation and reading flows.** Confirm filters, menus, links
+   and content controls remain usable on physical phones and tablets.
+9. **P2 — measure reduced-motion and low-end performance.** Test real page flows
+   with reduced motion and a throttled device profile; record frame timing.
+
+### Competition data & editorial
+
+10. **P1 — obtain an authorized source for circuit points and invites.** Map each
+    title's season and tie rules only after a source publishes those exact values.
+11. **P1 — switch transfers on only with a verified roster-change feed.** Record
+    licensing, attribution, update cadence and correction ownership before setting
+    `TRANSFERS_FEED_URL`.
+12. **P2 — publish source freshness at the point of use.** Add per-provider checked
+    times and stale-data copy to competition views after field observations show
+    which timestamp helps readers judge a result.
+13. **P2 — exercise provider schema drift against retained fixtures.** Add a fixture
+    only for a documented payload change and assert that one malformed record does
+    not blank neighboring rows.
+14. **P3 — choose a CMS after editor roles are agreed.** Establish draft preview,
+    publish permissions and migration ownership before moving the newsroom off its
+    verified seed and current WordPress boundary.
+
+### Accounts & privacy
+
+15. **P0 — set a stable production `AUTH_SECRET`.** Verify the secret survives a
+    deploy before promoting signup or OAuth as durable.
+16. **P0 — move profile storage to a shared durable store.** Configure Upstash and
+    verify the same account reads on separate instances and after a redeploy.
+17. **P1 — rehearse account recovery and deletion.** Document session revocation,
+    profile deletion and saved-item behavior, then test each with a disposable
+    account before enabling additional auth providers.
+18. **P1 — review retention and consent for new telemetry.** Require a documented
+    purpose and retention window before adding any new collection.
+
+### Operations & delivery
+
+19. **P1 — verify production deployment and rollback after each release.** Check
+    the Vercel deployment result and public-route smoke response; keep the previous
+    production build available until the new one is confirmed.
+20. **P1 — build a 28-day field baseline.** Review route-level Web Vitals by coarse
+    device class before changing page payloads; synthetic checks alone are not user
+    p75 evidence.

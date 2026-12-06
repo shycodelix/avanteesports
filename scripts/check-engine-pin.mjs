@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const lock = JSON.parse(await readFile(path.join(root, "engine.lock.json"), "utf8"));
+
+if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
+  console.error("engine.lock.json must name shycodelix/avante and pin a full commit SHA");
+  process.exit(1);
+}
+
+const source = process.argv[2];
+if (source) {
+  const checkout = path.resolve(root, source);
+  const revision = execFileSync("git", ["-C", checkout, "rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
+  if (revision !== lock.revision) {
+    console.error(`Engine checkout is ${revision}; expected ${lock.revision}`);
+    process.exit(1);
+  }
+}
+
+console.log(`Avante Engine pinned to ${lock.revision}`);

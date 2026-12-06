@@ -19,3 +19,6 @@ next-env.d.ts
 artifacts/
 # Reader profiles written by src/lib/auth/store.ts
 /.data
+
+# Temporary checkout used by the cross-repository Engine CI check.
+/.engine-source

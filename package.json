@@ -16,7 +16,8 @@
     "inventory": "node scripts/routes-inventory.mjs",
     "env": "node scripts/env-inventory.mjs",
     "audit:dom": "node scripts/dom-audit.mjs",
-    "verify": "npm test && node scripts/check-theme-contrast.mjs && node scripts/env-inventory.mjs --check && npm run lint && node scripts/routes-inventory.mjs --check && npm run typecheck && npm run build"
+    "check:engine": "node scripts/check-engine-pin.mjs",
+    "verify": "npm test && npm run check:engine && node scripts/check-theme-contrast.mjs && node scripts/env-inventory.mjs --check && npm run lint && node scripts/routes-inventory.mjs --check && npm run typecheck && npm run build"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",

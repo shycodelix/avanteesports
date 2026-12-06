@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   verify:
-    name: Lint, tests, typecheck & build
+    name: Engine, lint, tests, typecheck & build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,6 +30,27 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Read pinned Avante Engine revision
+        id: engine
+        run: echo "revision=$(node -p 'require("./engine.lock.json").revision')" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pinned Avante Engine
+        uses: actions/checkout@v5
+        with:
+          repository: shycodelix/avante
+          ref: ${{ steps.engine.outputs.revision }}
+          path: .engine-source
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify the Engine source pin
+        run: npm run check:engine -- .engine-source
+
+      - name: Test pinned Avante Engine
+        run: npm test --prefix .engine-source
 
       # One order locally and in CI: parser tests, contrast tokens, the
       # environment inventory, lint, route inventory, typecheck, build.
