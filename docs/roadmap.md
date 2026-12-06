@@ -207,6 +207,12 @@ under *Waiting on an operator* above.
   The resolver in `eslint.config.mjs` now finds the installed config.
 - **No dead lint binding.** The unused `originalSet` in the shared-store test is
   gone, so lint reports no warnings.
+- **The Engine checkout is out of lint scope.** CI checks the Engine out into
+  `.engine-source/`, and flat config no longer skips dot-directories, so
+  `eslint .` was reading the Engine's own scripts and failing the *Verify* step
+  on `@next/next/no-assign-module-variable`. `eslint.config.mjs` now ignores
+  `.engine-source/**`; `npm run verify` passes with that checkout present, which
+  is the state CI lints in.
 
 
 ## Shipped — latest pass
