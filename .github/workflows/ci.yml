@@ -46,10 +46,12 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # `--fetch`: this checkout is a detached ref with no remote-tracking refs,
-      # so without it the reachability check would be skipped rather than passed.
-      - name: Verify the Engine source pin
-        run: npm run check:engine -- .engine-source --fetch
+      # The pin is checked against the published branch itself, not against the
+      # checkout below: a directory carved out at the sha proves only that this
+      # runner could fetch it, and it cannot tell a pin on `master` from one on
+      # a side branch that the next rebase will drop.
+      - name: Verify the Engine pin against origin/master
+        run: npm run check:engine -- --remote
 
       - name: Test pinned Avante Engine
         run: npm test --prefix .engine-source
