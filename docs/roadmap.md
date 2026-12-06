@@ -187,10 +187,11 @@ when. What is left is blocked by the environment, not by a decision:
 - **Prune oversized pubmats.** `public/images/*.png` still holds several files
   over 3 MB. `Pubmat` already serves sized variants, so no page waits on them;
   re-encoding needs a machine with an image encoder.
-- **Advance the Engine pin.** `engine.lock.json` pins `95356ff8…`, while
-  `shycodelix/avante` now heads at `a89c8b60…`. Advancing it needs the Engine
-  suite to pass first: this environment has no Rust or `wasm-pack` toolchain, and
-  the pin may only move to a revision that passed its own CI.
+- **Reproduce the Engine suite locally.** `engine.lock.json` pins
+  `a89c8b6…`, and CI checks that revision out, verifies the pin and runs its
+  Rust, SDK and WebAssembly tests before site verification. This environment has
+  no Rust or `wasm-pack` toolchain, so an Engine failure can only be reproduced
+  in CI until one is installed.
 - **Landmark and heading audit.** One `h1` per route and a labelled `<nav>` per
   landmark can only be asserted against a built page in a browser.
 
