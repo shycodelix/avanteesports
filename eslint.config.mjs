@@ -38,7 +38,9 @@ const config = [
   ...nextTypescript,
   {
     name: "avante/ignores",
-    ignores: ["**/node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts"],
+    // `.engine-source/` is the pinned Avante Engine checkout CI reads for its
+    // own tests; the engine's scripts are linted by the engine's repository.
+    ignores: ["**/node_modules/**", ".next/**", "out/**", "build/**", ".engine-source/**", "next-env.d.ts"],
   },
 ];
 
