@@ -23,6 +23,31 @@ if (source) {
     console.error(`Engine checkout is ${revision}; expected ${lock.revision}`);
     process.exit(1);
   }
+
+  // A well-formed SHA is not the same thing as a reachable one: a pin to a
+  // commit that was never pushed (or was rebased away) builds on the machine
+  // that made it and nowhere else. When the engine checkout has an
+  // `origin/master`, the pin has to be on it.
+  const hasRemote = (() => {
+    try {
+      execFileSync("git", ["-C", checkout, "rev-parse", "--verify", "origin/master"], { stdio: "ignore" });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  if (!hasRemote) {
+    console.log("origin/master is not fetched here; reachability not checked");
+  } else {
+    try {
+      execFileSync("git", ["-C", checkout, "merge-base", "--is-ancestor", lock.revision, "origin/master"], {
+        stdio: "ignore",
+      });
+    } catch {
+      console.error(`Pinned revision ${lock.revision} is not on origin/master of ${checkout}`);
+      process.exit(1);
+    }
+  }
 }
 
 console.log(`Avante Engine pinned to ${lock.revision}`);
