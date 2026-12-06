@@ -12,6 +12,9 @@
  *                                                        and check ancestry
  *                                                        there
  *
+ * `--sha <rev>` checks a candidate revision instead of the one in the lock, so a
+ * pin can be tried before it is written.
+ *
  * The checkout mode cannot answer the question it is usually asked. It proves
  * some machine could fetch the sha, says nothing about whether the branch
  * carries it, and needs the pin to be carved into a directory first — so a pin
@@ -34,10 +37,22 @@ if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revis
   process.exit(1);
 }
 
-const engineUrl = `https://github.com/${lock.repository}`;
+
+const engineUrl = process.env.AVANTE_ENGINE_URL || `https://github.com/${lock.repository}`;
 const args = process.argv.slice(2);
 const remoteMode = args.includes("--remote");
-const source = args.find((arg) => !arg.startsWith("--"));
+const source = args.find((arg) => !arg.startsWith("--") && !/^[0-9a-f]{7,40}$/.test(arg));
+const shaIndex = args.indexOf("--sha");
+const candidate = shaIndex >= 0 ? String(args[shaIndex + 1] ?? "").trim() : "";
+const revision = candidate || lock.revision;
+const label = candidate ? "Candidate revision" : "Pinned revision";
+
+// `--sha` is the only way a revision the lock does not name reaches the checks,
+// so its shape is validated here rather than trusting the caller.
+if (!/^[a-f0-9]{40}$/.test(revision)) {
+  console.error(`--sha must be a full 40-character sha, got ${JSON.stringify(revision)}`);
+  process.exit(1);
+}
 
 /** Run git against `checkout`, returning stdout and throwing on failure. */
 function git(checkout, ...argv) {
@@ -49,7 +64,7 @@ function git(checkout, ...argv) {
 
 function onOriginMaster(checkout) {
   try {
-    git(checkout, "merge-base", "--is-ancestor", lock.revision, "origin/master");
+    git(checkout, "merge-base", "--is-ancestor", revision, "origin/master");
     return true;
   } catch {
     return false;
@@ -58,18 +73,25 @@ function onOriginMaster(checkout) {
 
 function hasCommit(checkout) {
   try {
-    git(checkout, "cat-file", "-e", `${lock.revision}^{commit}`);
+    git(checkout, "cat-file", "-e", `${revision}^{commit}`);
     return true;
   } catch {
     return false;
   }
 }
 
-/** Fetch `origin/master` into an existing repository, or fail with the reason. */
+/**
+ * Fetch every branch of the engine into `origin/*`, or fail with the reason.
+ *
+ * All heads, not just `master`: a pin that lands on a side branch has to be
+ * reported as "off master", and a fetch of `master` alone cannot tell that apart
+ * from a revision the remote never served. The two readings lead to different
+ * fixes, so the fetch has to be able to produce both.
+ */
 function fetchOriginMaster(checkout) {
   const attempts = [
-    ["fetch", "--quiet", "origin", "master:refs/remotes/origin/master"],
-    ["fetch", "--quiet", "--prune", "origin", "+refs/heads/master:refs/remotes/origin/master"],
+    ["fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*"],
+    ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"],
   ];
   const fetched = attempts.some((argv) => {
     try {
@@ -80,7 +102,13 @@ function fetchOriginMaster(checkout) {
     }
   });
   if (!fetched) {
-    console.error(`could not fetch origin/master from ${engineUrl}`);
+    console.error(`could not fetch branches from ${engineUrl}`);
+    process.exit(1);
+  }
+  try {
+    git(checkout, "rev-parse", "--verify", "origin/master");
+  } catch {
+    console.error(`${engineUrl} has no master branch to compare against`);
     process.exit(1);
   }
 }
@@ -99,18 +127,18 @@ if (remoteMode) {
     // remote has never served is a typo or an unpushed commit, while a sha on a
     // side branch is a pin that will pass here and vanish on the next rebase.
     if (!hasCommit(checkout)) {
-      console.error(`Pinned revision ${lock.revision} is not in ${engineUrl} at all`);
+      console.error(`${label} ${revision} is not in ${engineUrl} at all`);
       process.exit(1);
     }
     if (!onOriginMaster(checkout)) {
-      console.error(`Pinned revision ${lock.revision} is not on origin/master of ${engineUrl}`);
+      console.error(`${label} ${revision} is not on origin/master of ${engineUrl}`);
       process.exit(1);
     }
   } finally {
     if (temporary) rmSync(checkout, { recursive: true, force: true });
   }
 
-  console.log(`Avante Engine pinned to ${lock.revision} (on origin/master of ${lock.repository})`);
+  console.log(`Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} (on origin/master of ${lock.repository})`);
 } else if (source) {
   const checkout = path.resolve(root, source);
   let head;
@@ -120,8 +148,8 @@ if (remoteMode) {
     console.error(`${checkout} is not a git checkout`);
     process.exit(1);
   }
-  if (head !== lock.revision) {
-    console.error(`Engine checkout is ${head}; expected ${lock.revision}`);
+  if (head !== revision) {
+    console.error(`Engine checkout is ${head}; expected ${revision}`);
     process.exit(1);
   }
 
@@ -143,11 +171,11 @@ if (remoteMode) {
   if (!hasRemote) {
     console.log("origin/master is not fetched here; reachability not checked");
   } else if (!onOriginMaster(checkout)) {
-    console.error(`Pinned revision ${lock.revision} is not on origin/master of ${checkout}`);
+    console.error(`${label} ${revision} is not on origin/master of ${checkout}`);
     process.exit(1);
   }
 
-  console.log(`Avante Engine pinned to ${lock.revision}`);
+  console.log(`Avante Engine pinned to ${revision}`);
 } else {
-  console.log(`Avante Engine pinned to ${lock.revision} (shape only; pass --remote to check the branch)`);
+  console.log(`Avante Engine pinned to ${revision} (shape only; pass --remote to check the branch)`);
 }

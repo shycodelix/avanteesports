@@ -1,0 +1,146 @@
+/* ---------------------------------------------------------------------------
+   The pin checker is the only thing standing between a side-branch commit and a
+   lock that looks current until the next rebase, so its outcomes are tested
+   against a real (local) remote rather than a mock: `AVANTE_ENGINE_URL` points
+   the script at a bare repository built here.
+
+   Fails to be right in two different ways, which is why they are separate cases:
+   a revision the remote has never served, and one it serves off `master`.
+   --------------------------------------------------------------------------- */
+
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = path.join(root, "scripts", "check-engine-pin.mjs");
+const PIN = path.join(root, "scripts", "pin-engine.mjs");
+
+const INVENTED = "d92a46a3ef7ee4b4b7a4bc7b4b4b4c9d5f4a2b1c";
+
+function git(cwd, ...args) {
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+}
+
+/**
+ * A bare remote with a commit on `master` and a second commit only on `side`,
+ * plus a consumer directory holding the lock and a copy of the script (the
+ * script derives its root from its own location, so the copy is the fixture).
+ */
+function fixture(revision) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "avante-pin-"));
+  const remote = path.join(dir, "remote.git");
+  const seed = path.join(dir, "seed");
+  const consumer = path.join(dir, "consumer");
+
+  execFileSync("git", ["init", "--quiet", "--bare", remote], { stdio: "ignore" });
+  mkdirSync(seed);
+  git(seed, "init", "--quiet");
+  git(seed, "config", "user.email", "pin@example.com");
+  git(seed, "config", "user.name", "pin test");
+  git(seed, "remote", "add", "origin", remote);
+
+  writeFileSync(path.join(seed, "engine.txt"), "first\n");
+  git(seed, "add", "engine.txt");
+  git(seed, "commit", "-qm", "on master");
+  git(seed, "push", "-q", "origin", "HEAD:master");
+  const onMaster = git(seed, "rev-parse", "HEAD");
+
+  writeFileSync(path.join(seed, "side.txt"), "side\n");
+  git(seed, "add", "side.txt");
+  git(seed, "commit", "-qm", "on a side branch");
+  git(seed, "push", "-q", "origin", "HEAD:side");
+  const onSide = git(seed, "rev-parse", "HEAD");
+
+  mkdirSync(path.join(consumer, "scripts"), { recursive: true });
+  copyFileSync(SCRIPT, path.join(consumer, "scripts", "check-engine-pin.mjs"));
+  copyFileSync(PIN, path.join(consumer, "scripts", "pin-engine.mjs"));
+  writeFileSync(path.join(consumer, "package.json"), '{"name":"pin-fixture"}\n');
+  writeFileSync(
+    path.join(consumer, "engine.lock.json"),
+    `${JSON.stringify({ repository: "shycodelix/avante", revision }, null, 2)}\n`,
+  );
+
+  return {
+    dir,
+    consumer,
+    onMaster,
+    onSide,
+    url: `file://${remote}`,
+    lock: () => JSON.parse(readFileSync(path.join(consumer, "engine.lock.json"), "utf8")).revision,
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+function run(f, args, script = "check-engine-pin.mjs") {
+  return spawnSync(process.execPath, [path.join("scripts", script), ...args], {
+    cwd: f.consumer,
+    encoding: "utf8",
+    env: { ...process.env, AVANTE_ENGINE_URL: f.url },
+  });
+}
+
+test("a revision on master passes --remote", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = run(f, ["--remote", "--sha", f.onMaster]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /candidate to [0-9a-f]{40} \(on origin\/master/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a revision the remote never served fails, and says so", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = run(f, ["--remote"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /is not in .* at all/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a revision on a side branch fails even though the remote has it", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = run(f, ["--remote", "--sha", f.onSide]);
+    assert.equal(result.status, 1, "a pin off master must not pass");
+    assert.match(result.stderr, /is not on origin\/master/);
+    assert.doesNotMatch(result.stderr, /at all/, "the commit exists; the branch is the problem");
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("--sha refuses a revision that is not a full sha", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = run(f, ["--remote", "--sha", "bed29e2"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /full 40-character sha/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("engine:pin writes a revision the branch serves, and reverts one it does not", () => {
+  const f = fixture(INVENTED);
+  try {
+    const rejected = run(f, [f.onSide], "pin-engine.mjs");
+    assert.equal(rejected.status, 1, "a pin off master must fail");
+    assert.equal(f.lock(), INVENTED, "the previous revision has to come back");
+
+    const accepted = run(f, [f.onMaster], "pin-engine.mjs");
+    assert.equal(accepted.status, 0, accepted.stderr);
+    assert.equal(f.lock(), f.onMaster);
+    assert.match(accepted.stdout, new RegExp(`${INVENTED} -> ${f.onMaster}`));
+  } finally {
+    f.cleanup();
+  }
+});
