@@ -30,8 +30,9 @@ function git(cwd, ...args) {
  * A bare remote with a commit on `master` and a second commit only on `side`,
  * plus a consumer directory holding the lock and a copy of the script (the
  * script derives its root from its own location, so the copy is the fixture).
+ * `master: false` builds a remote whose only branch is `side`.
  */
-function fixture(revision) {
+function fixture(revision, { master = true } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "avante-pin-"));
   const remote = path.join(dir, "remote.git");
   const seed = path.join(dir, "seed");
@@ -47,7 +48,7 @@ function fixture(revision) {
   writeFileSync(path.join(seed, "engine.txt"), "first\n");
   git(seed, "add", "engine.txt");
   git(seed, "commit", "-qm", "on master");
-  git(seed, "push", "-q", "origin", "HEAD:master");
+  if (master) git(seed, "push", "-q", "origin", "HEAD:master");
   const onMaster = git(seed, "rev-parse", "HEAD");
 
   writeFileSync(path.join(seed, "side.txt"), "side\n");
@@ -140,6 +141,29 @@ test("engine:pin writes a revision the branch serves, and reverts one it does no
     assert.equal(accepted.status, 0, accepted.stderr);
     assert.equal(f.lock(), f.onMaster);
     assert.match(accepted.stdout, new RegExp(`${INVENTED} -> ${f.onMaster}`));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("--remote fails clearly when the remote has no master branch", () => {
+  const f = fixture(INVENTED, { master: false });
+  try {
+    const result = run(f, ["--remote", "--sha", f.onSide]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /has no master branch to compare against/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("engine:pin --dry-run checks a candidate and leaves the lock alone", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = run(f, [f.onMaster, "--dry-run"], "pin-engine.mjs");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(f.lock(), INVENTED, "a dry run must not write the lock");
+    assert.match(result.stdout, /dry run: engine\.lock\.json still pins/);
   } finally {
     f.cleanup();
   }

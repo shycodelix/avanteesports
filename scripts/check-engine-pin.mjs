@@ -116,6 +116,8 @@ function fetchOriginMaster(checkout) {
 if (remoteMode) {
   const temporary = !source;
   const checkout = source ? path.resolve(root, source) : mkdtempSync(path.join(os.tmpdir(), "avante-pin-"));
+  let branchHead = "";
+  let behind = null;
   try {
     if (temporary) {
       execFileSync("git", ["init", "--quiet", checkout], { stdio: "ignore" });
@@ -134,11 +136,21 @@ if (remoteMode) {
       console.error(`${label} ${revision} is not on origin/master of ${engineUrl}`);
       process.exit(1);
     }
+
+    // Read inside the checkout: the throwaway clone is gone by the time this
+    // prints. The distance to the branch head is what a reader actually wants —
+    // a pin that is current says nothing about how far behind the branch it is.
+    branchHead = git(checkout, "rev-parse", "origin/master").trim();
+    behind = Number(git(checkout, "rev-list", "--count", `${revision}..origin/master`).trim());
   } finally {
     if (temporary) rmSync(checkout, { recursive: true, force: true });
   }
 
-  console.log(`Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} (on origin/master of ${lock.repository})`);
+  console.log(
+    `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
+      `(on origin/master of ${lock.repository}, ` +
+      `${branchHead === revision ? "at the head" : `${behind} commit${behind === 1 ? "" : "s"} behind ${branchHead.slice(0, 12)}`})`,
+  );
 } else if (source) {
   const checkout = path.resolve(root, source);
   let head;
