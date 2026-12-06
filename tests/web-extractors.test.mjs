@@ -1162,7 +1162,6 @@ test("the shared profile store reports itself non-persistent when the Redis writ
   try {
     delete globalThis.__avanteUserStore;
     const kv = load("src/lib/kv.ts");
-    const originalSet = kv.kvSet;
     kv.kvGet = async () => undefined; // an empty shared store
     kv.kvSet = async () => {
       throw new Error("redis unavailable");

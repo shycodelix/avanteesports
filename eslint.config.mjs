@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-// The lint command installs these pinned tools into npm exec's isolated cache,
-// keeping the application's npm ci lockfile and production image unchanged.
+// eslint and eslint-config-next are pinned devDependencies, so the resolver finds
+// them in node_modules; the PATH scan stays for an isolated npm exec cache.
 const moduleRoots = [
   path.join(process.cwd(), "node_modules"),
   ...(process.env.PATH ?? "")
