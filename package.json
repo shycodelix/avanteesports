@@ -19,6 +19,7 @@
     "audit:dom": "node scripts/dom-audit.mjs",
     "check:engine": "node scripts/check-engine-pin.mjs",
     "engine:pin": "node scripts/pin-engine.mjs",
+    "engine:revision": "node scripts/engine-revision.mjs",
     "verify": "npm test && npm run test:pins && npm run check:engine && node scripts/check-theme-contrast.mjs && node scripts/env-inventory.mjs --check && npm run lint && node scripts/routes-inventory.mjs --check && npm run typecheck && npm run build"
   },
   "dependencies": {

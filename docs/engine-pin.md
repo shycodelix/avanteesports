@@ -28,3 +28,23 @@ npm run check:engine -- .engine-source --fetch  # and the pin is on master
 
 The command appears as `npm run check:engine`, which is `node
 scripts/check-engine-pin.mjs`.
+
+
+## A scheduled run resolves its own revision
+
+Moving the pin needs one fact that comes from `shycodelix/avante` itself: the
+newest commit on `master` whose `Avante Engine` workflow finished successfully.
+`scripts/engine-revision.mjs` reads that from the public API
+(`…/actions/workflows/engine.yml/runs?branch=master&status=success`), checks the
+branch and the conclusion again, and prints the revision. A scheduled run
+therefore pins without a person and without a credential in another repository:
+a cross-repository *dispatch* needs a token, a public read does not.
+
+The workflow runs it daily after the engine's own nightly build, and a manual
+run can still name a revision. A run that finds nothing to commit is only a pass
+if the lock already names the resolved revision.
+
+```sh
+npm run engine:revision         # print the newest revision whose engine CI passed
+npm run engine:pin -- <sha>     # pin one, after the remote check
+```
