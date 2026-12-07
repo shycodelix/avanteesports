@@ -4,7 +4,12 @@ import { authMethods, missingProviderConfig, sessionSecretSource } from "@/lib/a
 import { accountStoreHealth } from "@/lib/auth/store";
 import { enginePin } from "@/lib/engine-pin";
 import { getLiveBoard } from "@/lib/content";
-import { cacheShared, cacheSnapshot, cacheWarmerAt } from "@/lib/esports/cache";
+import {
+  cacheShared,
+  cacheSnapshot,
+  cacheWarmer,
+  cacheWarmerAt,
+} from "@/lib/esports/cache";
 import { esportsConfig } from "@/lib/esports/config";
 import { revalidateAuthorised, revalidateConfigured } from "@/lib/revalidate";
 import { wordpressEnabled } from "@/lib/wordpress/config";
@@ -28,6 +33,9 @@ export async function GET(request: NextRequest) {
 
   const board = await getLiveBoard();
   const store = operator ? await accountStoreHealth() : undefined;
+  // Which collection `warmerAt` belongs to: the operator can tell a warm board
+  // beside a cold stats collection from the reverse only if both are named.
+  const warmer = operator ? cacheWarmer() : null;
 
   const setup = operator && store ? {
     competition: {
@@ -92,14 +100,19 @@ export async function GET(request: NextRequest) {
               ...entry,
               key: entry.key.replace(/https?:\/\/\S+/g, "<url>").slice(0, 64),
             })),
+            // The collection the last-read figure belongs to, redacted the same way.
+            ...(warmer
+              ? { warmerKey: warmer.key.replace(/https?:\/\/\S+/g, "<url>").slice(0, 64) }
+              : {}),
           }
         : {}),
       // Whether the instances share one cache through the configured Redis
       // store, so a count this instance reports is the count every instance has.
       cacheShared: cacheShared(),
-      // The last read this instance completed. The sync job reports it after
-      // warming, so a run that hit a cold instance is visible rather than
-      // assumed; another instance answers the next request.
+      // The last read this instance completed, and in the operator detail the
+      // collection it was for. The sync job reports it after warming, so a run
+      // that hit a cold instance is visible rather than assumed; another
+      // instance answers the next request.
       warmerAt: cacheWarmerAt(),
       checkedAt: new Date().toISOString(),
     },

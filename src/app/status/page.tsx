@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth/config";
 import { originFromHeaders } from "@/lib/auth/oauth";
 import { accountStoreHealth } from "@/lib/auth/store";
-import { cacheShared } from "@/lib/esports/cache";
+import { cacheShared, cacheWarmer } from "@/lib/esports/cache";
 import { scraperHealth } from "@/lib/esports/web-scraper";
 import { getProviderHealth } from "@/lib/content";
 import { esportsConfig } from "@/lib/esports/config";
@@ -73,7 +73,7 @@ function Row({
   return (
     <div className="grid gap-2 border-b border-bone/10 py-4 sm:grid-cols-12 sm:items-start sm:gap-4">
       <div className="sm:col-span-4">
-        <p className="text-[13px] text-bone/85">{name}</p>
+        <h3 className="text-[13px] text-bone/85">{name}</h3>
         {env && <p className="mt-0.5 font-mono text-[10px] text-bone/30">{env}</p>}
       </div>
       <div className="sm:col-span-2">{state}</div>
@@ -115,6 +115,14 @@ export default async function StatusPage() {
   const shared = store.backend === "shared";
   const onVolume = store.persistent && Boolean(process.env.AUTH_STORE_PATH?.trim());
   const scraper = scraperHealth();
+  // The windows alone cannot say whether this instance ever read the board: a
+  // fresh window on a cache that was never warmed is this container's first
+  // request. The collection is named with it, so a warm board beside a cold
+  // stats collection does not read as one last read of everything.
+  const warmer = cacheWarmer();
+  const cacheMeta = `Fresh for: ${CACHE_WINDOWS} · ${
+    warmer ? `Read ${formatTime(warmer.at)} (${warmer.key})` : "Not read by this instance yet"
+  }`;
   const storeLabel = shared
     ? "Shared"
     : store.persistent
@@ -205,7 +213,7 @@ export default async function StatusPage() {
             <Row
               name="Board cache"
               env="UPSTASH_REDIS_REST_URL / _TOKEN"
-              meta={`Fresh for: ${CACHE_WINDOWS}`}
+              meta={cacheMeta}
               state={
                 <State
                   ok={cacheShared()}

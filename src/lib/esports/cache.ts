@@ -233,20 +233,36 @@ export function cacheShared(): boolean {
 }
 
 /**
- * When this instance last completed a read, or null when it has not read yet.
+ * When this instance last completed a read, and which collection it read.
  *
  * An entry's own read time is its `freshUntil` minus its TTL, so the newest of
- * those is the last successful upstream read an operator can point at. It is
- * observability, not proof across instances: another instance answers the next
- * request and reports its own reads.
+ * those is the last successful upstream read an operator can point at. The key
+ * names what that read was for — `board:live`, `stats:opendota` — because the
+ * time alone cannot tell a warm board beside a cold provider from the reverse.
+ * It is observability, not proof across instances: another instance answers the
+ * next request and reports its own reads.
+ */
+export function cacheWarmer(): { key: string; at: string } | null {
+  let newest = 0;
+  let newestKey = "";
+  for (const [key, entry] of store) {
+    const readAt = entry.freshUntil - entry.ttlMs;
+    if (readAt > newest) {
+      newest = readAt;
+      newestKey = key;
+    }
+  }
+  return newest > 0 ? { key: newestKey, at: new Date(newest).toISOString() } : null;
+}
+
+/**
+ * When this instance last completed a read, or null when it has not read yet.
+ *
+ * The time alone, for a caller with no room for the collection; `cacheWarmer`
+ * is the same fact with the key that names it.
  */
 export function cacheWarmerAt(): string | null {
-  let newest = 0;
-  for (const entry of store.values()) {
-    const readAt = entry.freshUntil - entry.ttlMs;
-    if (readAt > newest) newest = readAt;
-  }
-  return newest > 0 ? new Date(newest).toISOString() : null;
+  return cacheWarmer()?.at ?? null;
 }
 
 /**
