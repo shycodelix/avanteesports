@@ -105,4 +105,52 @@ assertTextContrast(
   "muted text on the dark-theme paper section",
 );
 
+/*
+ * Colourway capsules.
+ *
+ * Every capsule repaints links, rules and the logo channels, so each accent is
+ * a text colour and must clear the same 4.5:1 floor against every surface it
+ * can sit on. The light steps are separate declarations in the stylesheet; this
+ * reads them rather than trusting a copy of the numbers here.
+ */
+function colorwayBlock(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\n\\}`, "m").exec(css)?.[1];
+}
+
+const colorwayIds = [
+  ...new Set(
+    [...css.matchAll(/\[data-colorway="([a-z-]+)"\]/g)].map((match) => match[1]),
+  ),
+];
+assert.deepEqual(
+  [...colorwayIds].sort(),
+  ["carbon-lime", "core", "sunset-mint", "volt-cobalt"],
+  "the four colourway capsules are declared",
+);
+
+for (const id of colorwayIds) {
+  const darkBlock = colorwayBlock(`[data-colorway="${id}"]`);
+  const lightBlock = colorwayBlock(`[data-theme="light"][data-colorway="${id}"]`);
+  assert.ok(darkBlock, `colourway ${id} has dark tokens`);
+  assert.ok(lightBlock, `colourway ${id} has light tokens`);
+
+  const dark = ["accent-1", "accent-2", "accent-3"].map((name) => color(darkBlock, name));
+  const lightSteps = ["accent-1", "accent-2", "accent-3"].map((name) =>
+    color(lightBlock, name),
+  );
+
+  for (const accent of dark) {
+    for (const background of ["ink", "ink-2", "ink-3"].map((name) => color(theme, name))) {
+      assertTextContrast(accent, background, `${id} dark accent on ${background}`);
+    }
+  }
+
+  for (const accent of lightSteps) {
+    for (const background of ["ink", "ink-2", "ink-3"].map((name) => color(light, name))) {
+      assertTextContrast(accent, background, `${id} light accent on ${background}`);
+    }
+  }
+}
+
 console.log("Theme text and accent token contrast checks passed (4.5:1 text floor).");
