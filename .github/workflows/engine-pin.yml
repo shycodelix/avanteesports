@@ -1,0 +1,81 @@
+name: Engine pin
+
+# Moving the pin is this repository's own job: `npm run engine:pin` writes the
+# revision, checks it against the published branch and puts the old one back when
+# the check says no, so a pin typed by hand never reaches `engine.lock.json`.
+# The engine's own workflow dispatches this after its build passed; dispatching
+# it by hand is the catch-up path for a missed dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full 40-character commit SHA of shycodelix/avante
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: engine-pin
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: pin, verify, commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # `engine:pin` is the only writer: it restores the previous revision when
+      # the candidate is not on origin/master, so a bad dispatch leaves this
+      # checkout exactly as it was.
+      - name: Move the pin
+        env:
+          REV: ${{ inputs.revision }}
+        run: |
+          if ! printf '%s' "$REV" | grep -Eq '^[a-f0-9]{40}$'; then
+            echo "::error::revision must be a full lowercase 40-character sha, got '$REV'"
+            exit 1
+          fi
+          npm run engine:pin -- "$REV"
+
+      - name: Verify the lock, its tests and the pin
+        run: |
+          npm run test:pins
+          npm run check:engine -- --remote
+
+      # A run that found nothing to commit has only done its job if the lock
+      # already names the requested revision: "nothing to commit" from a lock on
+      # another revision is a pin that did not land.
+      - name: Commit the pin
+        env:
+          REV: ${{ inputs.revision }}
+        run: |
+          if git diff --quiet -- engine.lock.json; then
+            PINNED=$(node -p 'require("./engine.lock.json").revision')
+            if [ "$PINNED" != "$REV" ]; then
+              echo "::error::engine.lock.json pins ${PINNED:0:7} but ${REV:0:7} was asked for; the pin did not land"
+              exit 1
+            fi
+            echo "already pinned at $REV; nothing to commit"
+            exit 0
+          fi
+          git config user.name "engine pin"
+          git config user.email "actions@users.noreply.github.com"
+          git add engine.lock.json
+          git commit -m "chore(engine): pin avante engine @ ${REV:0:7}"
+          git push
+
+      - name: Summarize the pin
+        if: always()
+        run: |
+          echo "## Avante Engine pin" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Requested: \`${{ inputs.revision }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Committed: \`$(node -p 'require("./engine.lock.json").revision')\`" >> "$GITHUB_STEP_SUMMARY"
