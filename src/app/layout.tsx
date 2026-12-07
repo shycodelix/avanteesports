@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SmoothScrollLoader } from "@/components/smooth-scroll-loader";
 import { TitleFilterBar, TitleFilterBarFallback } from "@/components/title-filter-bar";
+import { COLORWAY_SCRIPT } from "@/lib/colorway";
 import { getLiveBoard, getSocials, transfersAvailable } from "@/lib/content";
 import { SITE_URL } from "@/lib/site";
 import { organisationJsonLd, websiteJsonLd } from "@/lib/structured-data";
@@ -113,6 +114,9 @@ export default async function RootLayout({
       <body>
         <Script id="theme" strategy="beforeInteractive">
           {THEME_SCRIPT}
+        </Script>
+        <Script id="colorway" strategy="beforeInteractive">
+          {COLORWAY_SCRIPT}
         </Script>
         <MotionProvider>
           <script
