@@ -4,6 +4,7 @@ import Link from "next/link";
 import { allowedValue, canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
+import { ChiroStatsPanel } from "@/components/chiro-stats";
 import { DataFreshness } from "@/components/data-freshness";
 import { FilterBar } from "@/components/filter-bar";
 import { OpenDotaStatsPanel } from "@/components/opendota-stats";
@@ -192,6 +193,10 @@ export default async function StatsPage({ searchParams }: StatsPageProps) {
         )}
 
         {data && <OpenDotaStatsPanel data={data} />}
+
+        {/* Read after paint: three upstream requests and a few thousand rows are
+            not something the page render should wait on. */}
+        <ChiroStatsPanel />
         {!data && filteredRecords.length === 0 && (
           <div className="border border-bone/15 bg-ink-2 p-8">
             <h2 className="display-lg">No scored results for this title.</h2>
