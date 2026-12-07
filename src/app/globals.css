@@ -16,6 +16,18 @@
   --color-cobalt-2: #a88b4f;
   --color-live: #ff3d2e;
 
+  /*
+   * Colourway channels. `accent-1` is structural (links, rules, focus,
+   * selection, the dominant logo shape), `accent-2` the counter-shape and
+   * `accent-3` the third channel of a tricolour lockup. These are the studio
+   * defaults; `[data-colorway]` blocks at the end of this file swap all three
+   * at runtime, and `--color-cobalt` follows `accent-1` so every existing
+   * accent utility repaints with the capsule.
+   */
+  --color-accent-1: #ff2e55;
+  --color-accent-2: #00f0b5;
+  --color-accent-3: #ffb800;
+
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
   --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif,
@@ -432,4 +444,117 @@ html.lenis body {
   html {
     scroll-behavior: auto;
   }
+}
+
+/*
+ * Colourway capsules.
+ *
+ * One attribute repaints the whole site: the utilities read `--color-accent-*`
+ * at runtime, so switching a capsule is a token swap, not a re-render. Every
+ * value below is asserted at >= 4.5:1 against ink/ink-2/ink-3 (dark) and
+ * paper/paper-2/paper-3 (light) by scripts/check-theme-contrast.mjs, and the
+ * light steps are their own darker values because a neon that reads on near
+ * black turns into a smudge on paper.
+ *
+ * `--color-cobalt` and `--color-cobalt-2` follow `accent-1` so the existing
+ * accent utilities — rules, links, focus rings, selection, the skip link —
+ * inherit the active capsule without editing a single component.
+ */
+[data-colorway="core"] {
+  --color-accent-1: #ff2e55;
+  --color-accent-2: #00f0b5;
+  --color-accent-3: #ffb800;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+[data-colorway="volt-cobalt"] {
+  --color-accent-1: #ffb800;
+  --color-accent-2: #4d8dff;
+  --color-accent-3: #ffb800;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+[data-colorway="sunset-mint"] {
+  --color-accent-1: #ff7a45;
+  --color-accent-2: #00f0b5;
+  --color-accent-3: #ff7a45;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+[data-colorway="carbon-lime"] {
+  --color-accent-1: #f1ede3;
+  --color-accent-2: #c6f24e;
+  --color-accent-3: #c6f24e;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+/* The light theme keeps the same capsules but swaps in paper-legible steps. */
+[data-theme="light"][data-colorway="core"] {
+  --color-accent-1: #c01036;
+  --color-accent-2: #006a50;
+  --color-accent-3: #7a5200;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+[data-theme="light"][data-colorway="volt-cobalt"] {
+  --color-accent-1: #7a5200;
+  --color-accent-2: #1f4fd8;
+  --color-accent-3: #7a5200;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+[data-theme="light"][data-colorway="sunset-mint"] {
+  --color-accent-1: #9d3b16;
+  --color-accent-2: #006a50;
+  --color-accent-3: #9d3b16;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+[data-theme="light"][data-colorway="carbon-lime"] {
+  --color-accent-1: #2a2f33;
+  --color-accent-2: #4a6b00;
+  --color-accent-3: #4a6b00;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+/*
+ * The wordmark ships as white artwork. Masking it instead of rendering it as an
+ * <img> lets the active colourway tint it while it stays vector — no second copy
+ * of the file, no invert filter, and crisp at any size. The mask is sized to the
+ * width the old <img> used so the header and footer keep their metrics.
+ */
+.brand-mask {
+  display: block;
+  background-color: var(--color-accent-1);
+  -webkit-mask-image: url("/brand/avante-logo-white.svg");
+  mask-image: url("/brand/avante-logo-white.svg");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 160px auto;
+  mask-size: 160px auto;
+}
+
+.brand-mask-lg {
+  -webkit-mask-size: 200px auto;
+  mask-size: 200px auto;
+}
+
+/* A tricolour counter-shape for badges and stat rows. */
+.tricolor-rule {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-accent-1) 0 34%,
+    var(--color-accent-2) 34% 67%,
+    var(--color-accent-3) 67% 100%
+  );
 }
