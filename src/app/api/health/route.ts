@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { authMethods, missingProviderConfig, sessionSecretSource } from "@/lib/auth/config";
 import { accountStoreHealth } from "@/lib/auth/store";
+import { enginePin } from "@/lib/engine-pin";
 import { getLiveBoard } from "@/lib/content";
 import { cacheShared, cacheSnapshot, cacheWarmerAt } from "@/lib/esports/cache";
 import { esportsConfig } from "@/lib/esports/config";
@@ -72,6 +73,16 @@ export async function GET(request: NextRequest) {
         results: board.results.length,
         tournaments: board.tournaments.length,
         teamRecords: board.teamRecords.length,
+      },
+      // The engine revision this build's simulation layer pins, with the proof
+      // next to the claim: the commit it names and the engine workflow whose
+      // green run chose it. Public by nature — the engine repository is.
+      engine: {
+        repository: enginePin.repository,
+        revision: enginePin.revision,
+        short: enginePin.short,
+        commit: enginePin.commit,
+        runs: enginePin.runs,
       },
       detail: operator ? "operator" : "public",
       ...(setup ? { setup } : {}),
