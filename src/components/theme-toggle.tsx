@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -31,6 +31,21 @@ function apply(theme: Theme) {
 /** Dark / light switch for the whole site. */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
+  const announcement = useRef<HTMLSpanElement>(null);
+  const mounted = useRef(false);
+
+  // A switch changes colour, not text, so nothing is read out: the label says
+  // what the next press does, which is not what just happened. The live region
+  // states the result once, and never on the first render.
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (announcement.current) {
+      announcement.current.textContent = theme === "light" ? "Light mode on" : "Dark mode on";
+    }
+  }, [theme]);
 
   function toggle() {
     const next: Theme = getTheme() === "dark" ? "light" : "dark";
@@ -57,6 +72,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       )}
     >
       <span className="sr-only">{label}</span>
+      <span ref={announcement} role="status" aria-live="polite" className="sr-only" />
       {theme === "dark" ? (
         <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
           <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" />
