@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -12,6 +11,8 @@ import { getLenis } from "@/lib/lenis-store";
 import type { SocialLink } from "@/lib/types";
 import { SocialLinks } from "@/components/social-links";
 import { AccountMenu } from "@/components/account-menu";
+import { AvanteLogo } from "@/components/avante-logo";
+import { ColorwaySwitcher } from "@/components/colorway-switcher";
 import { CommandPalette } from "@/components/command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { registerDismissLayer } from "@/lib/dismiss-stack";
@@ -96,28 +97,16 @@ export function SiteHeader({
             className="group flex shrink-0 items-center"
             aria-label="Avante Esports — home"
           >
-            <span className="relative block h-10 w-10 sm:hidden" aria-hidden>
-              <Image
-                src="/brand/avante-mark.svg"
-                alt=""
-                width={64}
-                height={64}
-                sizes="40px"
-                priority
-                className="brand-logo h-full w-full bg-transparent"
-              />
+            {/* The emblem is inline vector on the small breakpoint; the wordmark
+                is the same white artwork masked and tinted by the colourway, so
+                both stay crisp and both follow the active capsule. */}
+            <span className="block h-10 w-10 sm:hidden" aria-hidden>
+              <AvanteLogo variant="tricolor" />
             </span>
-            <span className="relative hidden h-12 w-[7.75rem] overflow-hidden sm:block" aria-hidden>
-              <Image
-                src="/brand/avante-logo-white.svg"
-                alt=""
-                width={1920}
-                height={1080}
-                sizes="160px"
-                priority
-                className="brand-logo absolute left-1/2 top-1/2 h-auto w-[160px] max-w-none -translate-x-1/2 -translate-y-1/2 bg-transparent transition-transform duration-300 group-hover:scale-[1.03]"
-              />
-            </span>
+            <span
+              className="brand-mask hidden h-12 w-[10rem] transition-transform duration-300 group-hover:scale-[1.03] sm:block"
+              aria-hidden
+            />
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center lg:flex">
@@ -149,6 +138,7 @@ export function SiteHeader({
               className="mr-1 hidden gap-0.5 xl:flex"
             />
             <CommandPalette />
+            <ColorwaySwitcher className="hidden sm:block" />
             <ThemeToggle />
             <AccountMenu />
             <Link
@@ -250,6 +240,10 @@ export function SiteHeader({
                   </span>
                 </Link>
               ))}
+              <div className="mt-6 flex items-center justify-between gap-4 border-t border-bone/10 pt-4">
+                <span className="text-[11px] text-bone/40">Colourway</span>
+                <ColorwaySwitcher />
+              </div>
               <div className="mt-auto pt-8">
                 <SocialLinks
                   links={socials}
