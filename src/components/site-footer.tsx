@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 
 import { SocialLinks } from "@/components/social-links";
@@ -29,16 +28,10 @@ export async function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <Link href="/" aria-label="Avante Esports — home" className="inline-flex items-center">
-              <span className="relative block h-16 w-[9.5rem] overflow-hidden" aria-hidden>
-                <Image
-                  src="/brand/avante-logo-white.svg"
-                  alt=""
-                  width={1920}
-                  height={1080}
-                  sizes="200px"
-                  className="brand-logo absolute left-1/2 top-1/2 h-auto w-[200px] max-w-none -translate-x-1/2 -translate-y-1/2 bg-transparent"
-                />
-              </span>
+              <span
+                className="brand-mask brand-mask-lg block h-16 w-[9.5rem] overflow-hidden"
+                aria-hidden
+              />
             </Link>
             <p className="mt-5 max-w-sm font-display text-[15px] leading-snug tracking-[-0.02em] text-bone/85">
               {brand.tagline}
