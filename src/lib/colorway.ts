@@ -1,0 +1,100 @@
+/**
+ * Colourway capsules.
+ *
+ * The organisation's ground stays dark, so the identity is carried by the
+ * accent channels: `accent-1` is the structural accent (links, rules, focus,
+ * selection, the dominant logo shape), `accent-2` the counter-shape and
+ * `accent-3` the third channel of a tricolour lockup. A capsule is a named set
+ * of those three values, and `[data-colorway="…"]` on `<html>` repaints every
+ * view at once because the Tailwind utilities read the tokens at runtime.
+ *
+ * Validation is a hand-written schema rather than `zod`: the project does not
+ * depend on it, and this is the only shape it would guard, so shipping a
+ * validator library to the client for three strings would be weight without
+ * protection. `parseColorway` is the same contract a schema would give — an
+ * unknown or tampered value falls back to the default capsule instead of an
+ * unstyled page.
+ */
+export const COLORWAY_STORAGE_KEY = "avante-colorway";
+
+export const COLORWAY_IDS = [
+  "core",
+  "volt-cobalt",
+  "sunset-mint",
+  "carbon-lime",
+] as const;
+
+export type ColorwayId = (typeof COLORWAY_IDS)[number];
+
+export interface Colorway {
+  id: ColorwayId;
+  /** Capsule number and name, as it reads in the switcher. */
+  label: string;
+  /** One line on where the pairing comes from. */
+  note: string;
+  /** Swatch preview in dark mode; the light theme shows its own darker steps. */
+  swatches: readonly [string, string, string];
+}
+
+export const COLORWAYS: readonly Colorway[] = [
+  {
+    id: "core",
+    label: "01 // Core Tricolour",
+    note: "Electric vermilion, cyber mint and solar volt — the default house palette.",
+    swatches: ["#ff2e55", "#00f0b5", "#ffb800"],
+  },
+  {
+    id: "volt-cobalt",
+    label: "02 // Two-Tone Volt & Cobalt",
+    note: "A two-tone capsule: volt leads, cobalt answers.",
+    swatches: ["#ffb800", "#4d8dff", "#ffb800"],
+  },
+  {
+    id: "sunset-mint",
+    label: "03 // Sunset Coral & Mint",
+    note: "Warm sunset coral against the mint counter-shape.",
+    swatches: ["#ff7a45", "#00f0b5", "#ff7a45"],
+  },
+  {
+    id: "carbon-lime",
+    label: "04 // Carbon & Acid Lime",
+    note: "Near-neutral carbon with acid lime as the only chroma.",
+    swatches: ["#f1ede3", "#c6f24e", "#c6f24e"],
+  },
+];
+
+export const DEFAULT_COLORWAY: ColorwayId = "core";
+
+/** Narrowing check used by the switcher, the pre-paint script and the CSS. */
+export function isColorwayId(value: unknown): value is ColorwayId {
+  return (
+    typeof value === "string" && (COLORWAY_IDS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * A stored capsule can be stale (a removed capsule, a hand-edited
+ * `localStorage`, another site's key on the same origin), so it is never
+ * trusted directly. An unknown value resolves to the default instead of
+ * leaving `data-colorway` pointing at tokens that no longer exist.
+ */
+export function parseColorway(value: unknown): ColorwayId {
+  return isColorwayId(value) ? value : DEFAULT_COLORWAY;
+}
+
+/** The capsule a resolved id belongs to. */
+export function getColorway(id: ColorwayId): Colorway {
+  return COLORWAYS.find((colorway) => colorway.id === id) ?? COLORWAYS[0];
+}
+
+/**
+ * Runs with `beforeInteractive` in the root layout, before the first paint.
+ *
+ * Without it, a visitor on capsule 04 would see the core palette for one frame
+ * and then a flash of coral as React hydrated. It reads the same key the
+ * switcher writes, validates against the same id list and fails quietly when
+ * storage is blocked (private mode keeps the default for the session).
+ */
+export const COLORWAY_SCRIPT = `(function(){try{var stored=localStorage.getItem("${COLORWAY_STORAGE_KEY}");var valid=${JSON.stringify(
+  COLORWAY_IDS,
+)};document.documentElement.dataset.colorway=valid.indexOf(stored)>=0?stored:"${DEFAULT_COLORWAY}";}catch(error){document.documentElement.dataset.colorway="${DEFAULT_COLORWAY}";}})();`;
