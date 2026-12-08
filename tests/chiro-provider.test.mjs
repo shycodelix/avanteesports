@@ -119,20 +119,29 @@ test("rankPlayerRows sorts by rating and requires every column", () => {
 });
 
 test("the row cap truncates deterministically", () => {
-  // One player across the cap, so the ranking cut has something to rank: the
-  // board reports the cap, not the shard size, and the survivor's map count
-  // says the truncation happened at a row boundary.
+  // One player per row, so the two rules are exercised separately: the row
+  // cap stops the read at MAX_ROWS (not at the shard's size), and the six-map
+  // ranking cut keeps a flood of single-map rows off the printed board.
   const rows = [HEADER];
   for (let index = 0; index < chiro.MAX_ROWS + 1; index += 1) {
-    rows.push(row(7, "cap", "Sentinels", "BR", 1.2, 150, 20, 10, 60, 130, 1));
+    rows.push(row(index + 1, `flood-${index}`, "Sentinels", "BR", 1.2, 150, 20, 10, 60, 130, 1));
   }
   const ranked = rankPlayerRows(parseCsv(rows.join("\n")));
   assert.equal(ranked.sampledRows, chiro.MAX_ROWS, "the cap, not the shard size, is what the board reports");
   assert.equal(ranked.sampledPlayers, chiro.MAX_ROWS, "one player per row — nothing was merged past the cap");
-  // Every row here is a distinct player's only map, so nobody clears the
-  // six-map ranking cut: the row cap and the player cut are separate rules,
-  // and a flood of single-map rows must not put anyone on the printed board.
   assert.equal(ranked.players.length, 0, "no single-map row clears the six-map cut, however many there are");
+
+  // One player across the cap, so the cap's last row is a row boundary the
+  // survivor's map count can name.
+  const one = [HEADER];
+  for (let index = 0; index < chiro.MAX_ROWS + 1; index += 1) {
+    one.push(row(7, "cap", "Sentinels", "BR", 1.2, 150, 20, 10, 60, 130, 1));
+  }
+  const rankedOne = rankPlayerRows(parseCsv(one.join("\n")));
+  assert.equal(rankedOne.sampledRows, chiro.MAX_ROWS, "the cap truncates at a row boundary");
+  assert.equal(rankedOne.sampledPlayers, 1, "every row belongs to the one player");
+  assert.equal(rankedOne.players.length, 1, "the survivor clears the six-map cut");
+  assert.equal(rankedOne.players[0].maps, chiro.MAX_ROWS, "the cap's last row is where the read stopped");
 
   // The printed twelve, on rows that do rank: fifteen players with seven maps
   // each are cut to the board's size.
