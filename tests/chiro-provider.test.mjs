@@ -108,7 +108,11 @@ test("rankPlayerRows sorts by rating and requires every column", () => {
   const ranked = rankPlayerRows(parseCsv(higher.join("\n")));
   assert.equal(ranked.players[0].player, "delta", "a higher rating outranks more maps");
 
-  const headerless = parseCsv("player_id,player,team\n1,a,b\n");
+  // A shard missing exactly the rating column: the reader throws on the first
+  // absent key, so the fixture keeps every other column present.
+  const headerless = parseCsv(
+    "player_id,player,team,region,acs,k,d,kast,adr,won\n1,a,Team,BR,150,20,10,60,130,1\n",
+  );
   assert.throws(
     () => rankPlayerRows(headerless),
     /no "rating" column/,
