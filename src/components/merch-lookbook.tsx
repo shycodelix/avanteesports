@@ -24,6 +24,7 @@ const VARIANTS: { id: AvanteLogoVariant; label: string }[] = [
   { id: "two-tone", label: "Two-tone" },
   { id: "duotone-split", label: "Duotone split" },
   { id: "outline", label: "Outline" },
+  { id: "jersey", label: "Jersey lockup" },
 ];
 
 /**

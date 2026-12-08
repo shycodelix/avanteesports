@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test tests/web-extractors.test.mjs tests/chiro-provider.test.mjs",
+    "test": "node --test tests/web-extractors.test.mjs && node --test tests/chiro-provider.test.mjs",
     "test:pins": "node --test tests/check-engine-pin.test.mjs tests/engine-revision.test.mjs tests/engine-pin.test.mjs",
     "typecheck": "tsc --noEmit",
     "inventory": "node scripts/routes-inventory.mjs",

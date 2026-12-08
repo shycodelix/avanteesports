@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
  * downscaled. Colours fall back to the active colourway's tokens, which means
  * switching capsules repaints every mark on the page without a re-render.
  */
-export type AvanteLogoVariant = "two-tone" | "tricolor" | "duotone-split" | "outline";
+export type AvanteLogoVariant = "two-tone" | "tricolor" | "duotone-split" | "outline" | "jersey";
 
 export interface AvanteLogoProps {
   /** Which channel split the mark is painted in. */
@@ -42,6 +42,22 @@ const BLADE =
 const ARC =
   "M8850.7,1773.8c-438.07,227.15-879.74,744.55-1452.54,1706.36 c-64.37,108.4-133.52,221.19-152.89,250.19c-36.59,54.38-511.26,507.92-722.44,689.37c-138,119.12-343.51,273.22-454.53,343.1 c-121.47,76.25-296.86,159.66-411.13,195.37c-89.32,27.79-122.71,33.39-243.37,36.15c-115.46,3.2-154.06,1.16-219.64-16.68 c-242.57-63.57-577.23-258.5-927.19-540.07c-181.04-146.15-452.13-392.36-598.57-542.47 c-100.13-102.07-129.52-139.75-171.39-221.99c-63.57-123.12-219.64-374.49-326.25-525.79 c-44.25-62.77-100.13-142.95-123.87-177.52c-66.77-95.72-287.62-378.45-431.59-552.75c-207.95-250.19-455.76-478.53-720.45-665.17 c-17.29-11.52-8.44-12.68,59.13-9.55c279.16,11.52,914.34,57.17,999.25,71.09c315.8,52.05,578.45,181.45,816.17,404.68 c184.24,173.14,196.29,190.64,535.43,809.29c59.13,106.44,125.91,230.31,150.42,276.37c59.5,111.6,232.93,425.68,299.67,542.47 c170.95,301.39,366.86,557.93,484.35,634.99c77.63,52.42,159.27,62.77,235.74,29.39c98.17-41.7,249.82-206.52,401.84-434.87 c55.93-84.57,142-239.06,299.26-542.47c160.5-310.92,483.55-847.06,647.25-1074.58c129.16-180.29,275.52-349.06,361.64-418.96 c95.72-77.42,195.1-122.32,366.06-164.82c313.4-77.42,615.03-111.6,1119.92-126.27l242.14-6.35L8850.7,1773.8z";
 
+/**
+ * The wordmark's own letter artwork, extracted from
+ * `public/brand/avante-logo-white.svg` — the same six paths the site's brand
+ * asset draws, so the jersey lockup and the published logo are one artwork,
+ * not a lookalike. They live in the 1920×1080 letter space (x 664–1601,
+ * y 412–545) and are transformed into the lockup below.
+ */
+const WORDMARK: string[] = [
+  "M752.67,523.85v21.55H664.7l77.86-128h19.79l75.22,127.78h-25.95l-59.38-101.61l-48.61,80.28H752.67 L752.67,523.85z",
+  "M952.39,412.79h24.63l-74.78,132.62h-19.79L804.6,412.79h24.41l63.12,106.89L952.39,412.79z",
+  "M1077.98,523.85l-48.61-80.28l-59.38,101.61h-25.95l75.22-127.78h19.79l77.86,128h-84.89v-21.55 L1077.98,523.85L1077.98,523.85z",
+  "M1152.95,412.79l120.3,100.95V412.79h21.55v132.62h-17.59L1157.13,444.9v100.73h-21.55V412.79H1152.95 L1152.95,412.79z",
+  "M1314.6,412.79h159.01v21.77h-69.5v110.85h-21.77V434.56h-67.74V412.79z",
+  "M1633.07,412.79v21.77h-117.88v34.75h117.88v21.55h-117.88v33.21h117.88v21.33h-139.66V412.79H1633.07z",
+];
+
 export function AvanteLogo({
   variant = "tricolor",
   primary = "var(--color-accent-1)",
@@ -55,7 +71,35 @@ export function AvanteLogo({
   const split = variant === "duotone-split";
   const outline = variant === "outline";
   const edge = stroke ?? primary;
-  const third = variant === "tricolor" ? tertiary : secondary;
+  const third = variant === "tricolor" || variant === "jersey" ? tertiary : secondary;
+
+  if (variant === "jersey") {
+    return (
+      <svg
+        viewBox="0 0 1080 1080"
+        role={title ? "img" : undefined}
+        aria-hidden={title ? undefined : true}
+        aria-label={title}
+        shapeRendering="geometricPrecision"
+        className={cn("block h-full w-full", className)}
+      >
+        {/* The mark, scaled into the plate's upper half — the same three paths
+            every other variant draws, so one artwork drives every lockup. */}
+        <g transform="translate(243, 90) scale(0.55)">
+          <path d={SWEEP} fill={primary} />
+          <path d={ARC} fill={third} stroke={stroke ? edge : undefined} strokeWidth={stroke ? 10 : undefined} strokeLinejoin="round" />
+          <path d={BLADE} fill={secondary} stroke={stroke ? edge : undefined} strokeWidth={stroke ? 10 : undefined} strokeLinejoin="round" />
+        </g>
+        {/* The wordmark: the site's real letter artwork, scaled into the lower
+            band (letters land at y 690–799, centred on x). */}
+        <g fill={tertiary} transform="translate(-388.5, 351.5) scale(0.82)">
+          {WORDMARK.map((d) => (
+            <path key={d.slice(0, 24)} d={d} />
+          ))}
+        </g>
+      </svg>
+    );
+  }
 
   return (
     <svg
