@@ -1,5 +1,4 @@
-import { ImageResponse } from "next/og";
-
+import { ImageResponse } from "@/lib/image-response";
 import { markDataUri } from "@/lib/og";
 
 /**

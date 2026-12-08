@@ -1,43 +1,25 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
-import { ImageResponse } from "next/og";
-
+import { ImageResponse } from "@/lib/image-response";
+import { MARK_DATA_URI } from "@/lib/og-assets";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 /**
  * The 1200×630 card every shared link unfurls to.
  *
- * It carries the real mark, not only the word AVANTE: the SVG is read from
- * `public/brand` and inlined as a data URI, because satori cannot load a
- * relative file and a request for the unpublished domain would leave the card
- * without its logo. A link that renders a blank box is worse than one that
- * renders nothing, so the text stays legible without the image.
- *
- * The file is read once per bundled route and kept: Next bundles each route
- * separately, and a card route that re-read the SVG per request would do
- * synchronous I/O on every unfurl.
+ * It carries the real mark, not only the word AVANTE: the SVG travels with the
+ * bundle as a data URI (`og-assets.ts`), because satori cannot load a relative
+ * file and a Worker has no filesystem to read `public/` from anyway. A request
+ * for the unpublished domain would leave the card without its logo, and a link
+ * that renders a blank box is worse than one that renders nothing, so the text
+ * stays legible without the image.
  */
 
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 
 export const OG_ALT = "Avante Esports — logo and wordmark";
 
-/** `null` records a missing file, so a broken deploy does not re-open it. */
-let cachedMark: string | null | undefined;
-
-export function markDataUri(): string | undefined {
-  if (cachedMark !== undefined) return cachedMark ?? undefined;
-
-  try {
-    const file = path.join(process.cwd(), "public", "brand", "avante-mark.svg");
-    const svg = readFileSync(file, "utf8");
-    cachedMark = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  } catch {
-    // A missing file leaves the wordmark alone rather than failing the route.
-    cachedMark = null;
-  }
-  return cachedMark ?? undefined;
+/** The mark as the data URI satori inlines; there is no file to read. */
+export function markDataUri(): string {
+  return MARK_DATA_URI;
 }
 
 export function brandImage(): ImageResponse {

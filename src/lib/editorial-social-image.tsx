@@ -1,8 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { ImageResponse } from "next/og";
-
+import { ImageResponse } from "@/lib/image-response";
 import { brandImage, markDataUri, OG_SIZE } from "@/lib/og";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
