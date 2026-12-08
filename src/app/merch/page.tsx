@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { allowedValue, canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
+import { canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 import { MerchLookbook } from "@/components/merch-lookbook";

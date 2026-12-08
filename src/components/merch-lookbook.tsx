@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { AvanteLogo, type AvanteLogoVariant } from "@/components/avante-logo";
 import { cn } from "@/lib/cn";
-import { COLORWAYS, type Colorway } from "@/lib/colorway";
+import { COLORWAYS, isColorwayId, type Colorway } from "@/lib/colorway";
 
 /**
  * The merch and jersey lookbook.
@@ -122,7 +122,36 @@ const PLATES: Plate[] = [
 export function MerchLookbook() {
   const [colorwayId, setColorwayId] = useState<Colorway["id"]>("core");
   const [variant, setVariant] = useState<AvanteLogoVariant>("tricolor");
+  const [copied, setCopied] = useState(false);
   const colorway = COLORWAYS.find((entry) => entry.id === colorwayId) ?? COLORWAYS[0];
+
+  // A lookbook state is a link: `?capsule=…&variant=…` opens the shared view.
+  // The read is deferred one microtask because it runs after mount — the
+  // server render never sees the address bar, so there is no hydration
+  // mismatch, and a synchronous setState here would trip the effect lint.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const capsule = params.get("capsule");
+    const mark = params.get("variant");
+    if (!capsule && !mark) return;
+    queueMicrotask(() => {
+      if (isColorwayId(capsule)) setColorwayId(capsule);
+      if (VARIANTS.some((entry) => entry.id === mark)) setVariant(mark as AvanteLogoVariant);
+    });
+  }, []);
+
+  async function share() {
+    const url = new URL(window.location.href);
+    url.searchParams.set("capsule", colorway.id);
+    url.searchParams.set("variant", variant);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // A clipboard the page cannot write: the button says nothing happened.
+    }
+  }
 
   // Scoped, not global: the plates read these through the same
   // `var(--color-accent-*)` tokens the site utilities use, but a preview here
@@ -185,6 +214,21 @@ export function MerchLookbook() {
                 {entry.label}
               </button>
             ))}
+          </div>
+        </div>
+        <div>
+          <h2 className="text-[11px] text-bone/40">Share</h2>
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={share}
+              className="border border-bone/15 px-2.5 py-1.5 text-[11px] text-bone/60 transition-colors hover:border-bone/40 hover:text-bone"
+            >
+              {copied ? "Link copied" : "Copy this view"}
+            </button>
+            <span role="status" className="sr-only">
+              {copied ? "The lookbook link is copied." : ""}
+            </span>
           </div>
         </div>
       </div>

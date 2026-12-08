@@ -7,7 +7,7 @@ import { scraperHealth, scrapeVlrTeam } from "@/lib/esports/web-scraper";
 import { VALORANT_RESULTS, VALORANT_TEAM } from "@/data/valorant";
 import { SITE_URL } from "@/lib/site";
 
-const HUBS: { path: string; priority: number }[] = [
+const HUBS: { path: string; priority: number; changeFrequency?: "daily" | "weekly" }[] = [
   { path: "", priority: 1 },
   { path: "/news", priority: 0.9 },
   { path: "/matches", priority: 0.9 },
@@ -15,7 +15,7 @@ const HUBS: { path: string; priority: number }[] = [
   { path: "/transfers", priority: 0.8 },
   { path: "/stats", priority: 0.8 },
   { path: "/about", priority: 0.8 },
-  { path: "/merch", priority: 0.6 },
+  { path: "/merch", priority: 0.6, changeFrequency: "weekly" },
   { path: "/teams", priority: 0.7 },
   { path: "/authors", priority: 0.6 },
   { path: "/leagues", priority: 0.8 },
@@ -78,7 +78,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...hubs.map((hub) => ({
       url: `${SITE_URL}${hub.path}`,
-      changeFrequency: "daily" as const,
+      changeFrequency: hub.changeFrequency ?? ("daily" as const),
       priority: hub.priority,
       ...(hub.path === "/events" && latestEvent
         ? { lastModified: new Date(`${latestEvent}T00:00:00.000Z`) }

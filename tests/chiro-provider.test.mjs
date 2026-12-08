@@ -118,6 +118,17 @@ test("rankPlayerRows sorts by rating and requires every column", () => {
   );
 });
 
+test("the row cap truncates deterministically", () => {
+  const rows = [HEADER];
+  for (let index = 0; index < chiro.MAX_ROWS + 1; index += 1) {
+    rows.push(row(index + 1, `player-${index}`, "Sentinels", "BR", 1.2, 150, 20, 10, 60, 130, 1));
+  }
+  const ranked = rankPlayerRows(parseCsv(rows.join("\n")));
+  assert.equal(ranked.sampledRows, chiro.MAX_ROWS, "the cap, not the shard size, is what the board reports");
+  assert.equal(ranked.sampledPlayers, chiro.MAX_ROWS, "one player per row — nothing was merged past the cap");
+  assert.equal(ranked.players.length, 12, "the ranking still cuts to the printed twelve");
+});
+
 test("readPointer reads the page's inline config with either quoting", () => {
   const pointer = readPointer(
     '<script>var C = {"query_url":"/lab-query.abc.json", query_root:"https://chiro.gg/data/", "build":"2026-12-01T00:00:00Z"};</script>',

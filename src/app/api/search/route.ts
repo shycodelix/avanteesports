@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAuthors } from "@/lib/authors";
+import { COLORWAYS } from "@/lib/colorway";
 import {
   getArticles,
   getHubNav,
@@ -76,7 +77,7 @@ export async function GET(request: Request) {
       id: "page:/merch",
       group: "Pages",
       label: "Merch lookbook",
-      hint: "Colourway capsules and jersey plates",
+      hint: `Colourway capsules and jersey plates · ${COLORWAYS.length} capsules`,
       href: "/merch",
     },
     {

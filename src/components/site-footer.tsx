@@ -80,7 +80,7 @@ export async function SiteFooter() {
               <h2 className="text-[10px] tracking-[0.02em] text-bone/35">Up close</h2>
               <ul className="mt-4 space-y-2">
                 {STUDIO_LINKS.map((link) => (
-                  <li key={link.href}>
+                  <li key={`${link.href}-${link.label}`}>
                     <Link
                       href={link.href}
                       className="text-[13px] text-bone/60 transition-colors hover:text-bone"

@@ -27,12 +27,26 @@ const QUERY_PAGE = `${ORIGIN}/data/query`;
 const CACHE_KEY = "chiro:valorant-players";
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
+/**
+ * The last board this instance read successfully, kept so the API route can
+ * answer an outage with real, dated numbers instead of only an error. It is
+ * per-instance on purpose: the TTL cache already handles cross-instance
+ * sharing, and a stale-if-error fallback that reached across instances would
+ * need a write path the cache does not expose.
+ */
+let lastGoodBoard: ChiroBoard | null = null;
+
+/** The most recent successful read, or null before the first one lands. */
+export function getLastGoodChiroBoard(): ChiroBoard | null {
+  return lastGoodBoard;
+}
+
 /** A month of player rows is ~350 KB gzipped; beyond this it is not our corpus. */
 const MAX_SHARD_BYTES = 12 * 1024 * 1024;
 /** Defensive cap on parsed rows, so a malformed shard cannot exhaust memory. */
-const MAX_ROWS = 120_000;
+export const MAX_ROWS = 120_000;
 /** A player with fewer maps than this is not ranked — one good map is noise. */
-const MIN_PLAYER_MAPS = 6;
+export const MIN_PLAYER_MAPS = 6;
 const MIN_TEAM_MAPS = 10;
 
 export type ChiroFailureReason = "timeout" | "upstream" | "shape";
@@ -470,6 +484,7 @@ async function loadBoard(): Promise<ChiroBoard> {
 export async function getChiroStats(): Promise<ChiroStats> {
   try {
     const data = await cached(CACHE_KEY, CACHE_TTL_MS, loadBoard);
+    lastGoodBoard = data;
     return { ok: true, data };
   } catch (error) {
     if (error instanceof ChiroError) {

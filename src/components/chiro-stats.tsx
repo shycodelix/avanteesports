@@ -16,7 +16,7 @@ import type { ChiroBoard, ChiroFailureReason } from "@/lib/esports/providers/chi
 
 type PanelState =
   | { status: "loading" }
-  | { status: "ready"; data: ChiroBoard }
+  | { status: "ready"; data: ChiroBoard; staleReason?: ChiroFailureReason }
   | { status: "error"; reason: ChiroFailureReason; detail: string };
 
 const FAILURE_COPY: Record<ChiroFailureReason, string> = {
@@ -66,15 +66,16 @@ export function ChiroStatsPanel() {
     const controller = new AbortController();
     let cancelled = false;
 
-    // A shared filter belongs in the URL, so a filtered board is a link: the
-    // first read hydrates it from the address bar.
-    if (attempt === 0 && typeof window !== "undefined") {
-      const fromUrl = new URLSearchParams(window.location.search).get("chiro-region");
-      if (fromUrl) setRegion(fromUrl);
-    }
-
     fetch("/api/chiro", { signal: controller.signal })
       .then(async (response) => {
+        // A shared filter belongs in the URL, so a filtered board is a link:
+        // the first read hydrates it from the address bar. It happens in this
+        // callback, not the effect body — a synchronous setState there would
+        // cascade a render before the fetch has even begun.
+        if (attempt === 0 && typeof window !== "undefined") {
+          const fromUrl = new URLSearchParams(window.location.search).get("chiro-region");
+          if (fromUrl) setRegion((current) => current ?? fromUrl);
+        }
         // The route answers a failed upstream with Retry-After; honouring it
         // here keeps a hammering reader from turning one outage into many.
         const retryAfter = Number(response.headers.get("retry-after") ?? "0");
@@ -83,7 +84,7 @@ export function ChiroStatsPanel() {
         }
         const body: unknown = await response.json().catch(() => null);
         const payload = body as
-          | { ok: true; data: ChiroBoard }
+          | { ok: true; data: ChiroBoard; stale?: boolean; reason?: ChiroFailureReason }
           | { ok: false; reason?: ChiroFailureReason; detail?: string }
           | null;
 
@@ -93,11 +94,11 @@ export function ChiroStatsPanel() {
             reason: failure?.reason ?? "upstream",
           });
         }
-        return payload.data;
+        return { data: payload.data, stale: payload.stale === true, reason: payload.reason };
       })
-      .then((data) => {
+      .then(({ data, stale, reason }) => {
         if (cancelled) return;
-        setState({ status: "ready", data });
+        setState({ status: "ready", data, ...(stale ? { staleReason: reason ?? "upstream" } : {}) });
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -227,6 +228,15 @@ export function ChiroStatsPanel() {
 
         {state.status === "ready" && (
           <>
+            {state.staleReason && (
+              <p
+                role="status"
+                className="mt-4 border border-accent-3/40 bg-ink-3 px-3 py-2 text-[11px] leading-relaxed text-bone/70"
+              >
+                The live corpus is unavailable ({FAILURE_COPY[state.staleReason].toLowerCase()})
+                — these are the last numbers this instance read successfully, not a live board.
+              </p>
+            )}
             <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-[11px]">
               <div>
                 <dt className="text-bone/45">Month</dt>
