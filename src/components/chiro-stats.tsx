@@ -58,7 +58,14 @@ function Column({
 export function ChiroStatsPanel() {
   const [state, setState] = useState<PanelState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [region, setRegion] = useState<string | null>(null);
+  // A shared filter belongs in the URL, so a filtered board is a link. The
+  // initializer hydrates it from the address bar once, at mount — an effect
+  // calling setState synchronously here would cascade instead.
+  const [region, setRegion] = useState<string | null>(() =>
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("chiro-region"),
+  );
   /** Seconds until the route's Retry-After allows another read. */
   const [blocked, setBlocked] = useState(0);
 
