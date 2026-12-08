@@ -73,6 +73,13 @@ export async function GET(request: Request) {
       href: "/about",
     },
     {
+      id: "page:/merch",
+      group: "Pages",
+      label: "Merch lookbook",
+      hint: "Colourway capsules and jersey plates",
+      href: "/merch",
+    },
+    {
       id: "page:/account",
       group: "Pages",
       label: "Your account",

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { AvanteLogo, type AvanteLogoVariant } from "@/components/avante-logo";
 import { cn } from "@/lib/cn";
-import { COLORWAYS, type ColorwayId } from "@/lib/colorway";
+import { COLORWAYS, type Colorway } from "@/lib/colorway";
 
 /**
  * The merch and jersey lookbook.
@@ -17,15 +17,109 @@ import { COLORWAYS, type ColorwayId } from "@/lib/colorway";
  * site or writes to `localStorage` — that is what the header's capsule switch
  * is for.
  */
-const VARIANTS: { id: AvanteLogoVariant; label: string; note: string }[] = [
-  { id: "tricolor", label: "Tricolour", note: "All three channels, one mark" },
-  { id: "two-tone", label: "Two-tone", note: "Primary and counter-shape only" },
-  { id: "duotone-split", label: "Duotone split", note: "Diagonal gradient across the sweep" },
-  { id: "outline", label: "Outline", note: "Stroke only, for sticker and thread" },
+
+/** The mark variants a plate can wear. */
+const VARIANTS: { id: AvanteLogoVariant; label: string }[] = [
+  { id: "tricolor", label: "Tricolour" },
+  { id: "two-tone", label: "Two-tone" },
+  { id: "duotone-split", label: "Duotone split" },
+  { id: "outline", label: "Outline" },
+];
+
+/**
+ * One plate is data, not JSX: the garment, the mark it wears and the caption
+ * that says what it is. A fourth garment is one more entry here.
+ */
+interface Plate {
+  id: string;
+  /** The garment name, above the plate. */
+  title: string;
+  /** The mark variant this garment actually wears, whatever is selected. */
+  fixedVariant?: AvanteLogoVariant;
+  /** One line under the plate naming the garment and its cut. */
+  caption: string;
+  body: (variant: AvanteLogoVariant, colorway: Colorway) => ReactNode;
+}
+
+const PLATES: Plate[] = [
+  {
+    id: "jersey",
+    title: "Match jersey",
+    caption: "Match jersey — diagonal colour-blocking on the shared jersey cut, mark in the selected variant.",
+    body: (variant) => (
+      <div
+        aria-hidden
+        className="jersey-cut relative flex aspect-[3/4] flex-col overflow-hidden"
+        style={{
+          backgroundImage:
+            "linear-gradient(152deg, var(--color-accent-1) 0 18%, transparent 18% 46%)," +
+            "linear-gradient(152deg, var(--color-accent-3) 46% 54%, transparent 54% 100%)," +
+            "linear-gradient(298deg, var(--color-accent-2) 0 12%, transparent 12%)",
+          backgroundColor: "var(--color-ink)",
+        }}
+      >
+        <div className="h-[30%] w-[42%] p-2">
+          <AvanteLogo variant={variant} />
+        </div>
+        <p className="tnum mt-auto p-4 text-[64px] font-extrabold leading-none tracking-[-0.06em] text-bone">
+          01
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: "hoodie",
+    title: "Hoodie chest",
+    fixedVariant: "outline",
+    caption: "Hoodie chest — single-channel embroidery, outline at stitch weight over the grid.",
+    body: () => (
+      <div
+        aria-hidden
+        className="grid-lines relative flex aspect-[3/4] items-center justify-center p-6"
+        style={{ backgroundColor: "var(--color-ink)" }}
+      >
+        <div className="h-[62%] w-[62%]">
+          <AvanteLogo variant="outline" />
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: "sticker",
+    title: "Cap sticker",
+    fixedVariant: "duotone-split",
+    caption: "Cap sticker — duotone split on the raised tile, wordmark and tricolour rule as the edge.",
+    body: (_variant, colorway) => (
+      <div
+        aria-hidden
+        className="relative flex aspect-[3/4] flex-col items-center justify-center gap-4"
+        style={{ backgroundColor: "var(--color-ink-3)" }}
+      >
+        <div className="h-[34%] w-[34%]">
+          <AvanteLogo variant="duotone-split" />
+        </div>
+        <span
+          className="brand-mask block h-8 w-[7.5rem]"
+          style={{
+            WebkitMaskSize: "120px auto",
+            maskSize: "120px auto",
+            backgroundColor: "var(--color-bone)",
+          }}
+        />
+        <span
+          aria-hidden
+          className="block h-[3px] w-24"
+          style={{
+            backgroundImage: `linear-gradient(90deg, ${colorway.swatches[0]} 0 34%, ${colorway.swatches[1]} 34% 67%, ${colorway.swatches[2]} 67% 100%)`,
+          }}
+        />
+      </div>
+    ),
+  },
 ];
 
 export function MerchLookbook() {
-  const [colorwayId, setColorwayId] = useState<ColorwayId>("core");
+  const [colorwayId, setColorwayId] = useState<Colorway["id"]>("core");
   const [variant, setVariant] = useState<AvanteLogoVariant>("tricolor");
   const colorway = COLORWAYS.find((entry) => entry.id === colorwayId) ?? COLORWAYS[0];
 
@@ -98,71 +192,18 @@ export function MerchLookbook() {
         style={scoped}
         className="grid gap-4 border border-bone/10 bg-ink-2 p-4 md:grid-cols-3 md:p-6"
       >
-        {/* Match jersey: diagonal colour-blocking, the mark at full bleed. */}
-        <figure className="m-0 min-w-0">
-          <div
-            aria-hidden
-            className="relative flex aspect-[3/4] flex-col overflow-hidden"
-            style={{
-              backgroundImage:
-                "linear-gradient(152deg, var(--color-accent-1) 0 18%, transparent 18% 46%)," +
-                "linear-gradient(152deg, var(--color-accent-3) 46% 54%, transparent 54% 100%)," +
-                "linear-gradient(298deg, var(--color-accent-2) 0 12%, transparent 12%)",
-              backgroundColor: "var(--color-ink)",
-            }}
-          >
-            <div className="h-[30%] w-[42%] p-2">
-              <AvanteLogo variant={variant} title={undefined} />
-            </div>
-            <p className="tnum mt-auto p-4 text-[64px] font-extrabold leading-none tracking-[-0.06em] text-bone">
-              01
-            </p>
-          </div>
-          <figcaption className="mt-3 border-t border-bone/10 pt-2 text-[11px] leading-snug text-bone/55">
-            Match jersey — diagonal cuts in {colorway.label.toLowerCase()}, mark {variant}.
-          </figcaption>
-        </figure>
-
-        {/* Hoodie chest: outline mark over the grid, quiet and large. */}
-        <figure className="m-0 min-w-0">
-          <div
-            aria-hidden
-            className="grid-lines relative flex aspect-[3/4] items-center justify-center p-6"
-            style={{ backgroundColor: "var(--color-ink)" }}
-          >
-            <div className="h-[62%] w-[62%]">
-              <AvanteLogo variant="outline" />
-            </div>
-          </div>
-          <figcaption className="mt-3 border-t border-bone/10 pt-2 text-[11px] leading-snug text-bone/55">
-            Hoodie chest — single-channel embroidery, outline at stitch weight.
-          </figcaption>
-        </figure>
-
-        {/* Cap sticker: duotone split on the raised tile, hard edge. */}
-        <figure className="m-0 min-w-0">
-          <div
-            aria-hidden
-            className="relative flex aspect-[3/4] flex-col items-center justify-center gap-4"
-            style={{ backgroundColor: "var(--color-ink-3)" }}
-          >
-            <div className="h-[34%] w-[34%]">
-              <AvanteLogo variant="duotone-split" title={undefined} />
-            </div>
-            <span
-              className="brand-mask block h-8 w-[7.5rem]"
-              style={{
-                WebkitMaskSize: "120px auto",
-                maskSize: "120px auto",
-                backgroundColor: "var(--color-bone)",
-              }}
-            />
-            <span aria-hidden className="tricolor-rule h-[3px] w-24" />
-          </div>
-          <figcaption className="mt-3 border-t border-bone/10 pt-2 text-[11px] leading-snug text-bone/55">
-            Cap sticker — duotone split, wordmark and tricolour rule as the edge.
-          </figcaption>
-        </figure>
+        {PLATES.map((plate) => {
+          const worn = plate.fixedVariant ?? variant;
+          return (
+            <figure key={plate.id} className="m-0 min-w-0">
+              <p className="mb-2 text-[11px] tracking-[0.02em] text-bone/55">{plate.title}</p>
+              {plate.body(worn, colorway)}
+              <figcaption className="mt-3 border-t border-bone/10 pt-2 text-[11px] leading-snug text-bone/55">
+                {plate.caption}
+              </figcaption>
+            </figure>
+          );
+        })}
       </div>
 
       <p className="mt-4 max-w-2xl text-[11px] leading-relaxed text-bone/35">

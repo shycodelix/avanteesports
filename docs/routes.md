@@ -20,7 +20,7 @@ route that is not listed here fails the build.
 | `/gaming-tech` | Gaming and tech desk; withheld from discovery while empty | Static · ISR 5m |
 | `/leagues` | Provider-published tournament tables by title | Dynamic (filters) |
 | `/matches` | Live board: scores, fixtures, results | Dynamic (live data) |
-| `/merch` | Colourway capsules and jersey lockups | Static · default ISR |
+| `/merch` | Colourway capsules and jersey lockups | Static · ISR 1h |
 | `/news` | Newsroom: lead story, breaking rail, feed, filters | Dynamic (filters) |
 | `/news/[slug]` | One story, related reading, JSON-LD | SSG · ISR 5m |
 | `/stats` | Recent team form and OpenDota Dota 2 aggregates | Dynamic (filters) |

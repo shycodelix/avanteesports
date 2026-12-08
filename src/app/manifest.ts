@@ -34,6 +34,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Team & player stats", short_name: "Stats", url: "/stats" },
       { name: "Events calendar", short_name: "Events", url: "/events" },
       { name: "Team directory", short_name: "Teams", url: "/teams" },
+      { name: "Merch & jersey lookbook", short_name: "Merch", url: "/merch" },
     ],
     icons: [
       {

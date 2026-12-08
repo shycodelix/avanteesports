@@ -7,6 +7,10 @@ import { MerchLookbook } from "@/components/merch-lookbook";
 import { PageHeader } from "@/components/page-header";
 import { COLORWAYS } from "@/lib/colorway";
 
+// Brand pages revalidate on the teams hub's window, so a capsule rename is
+// picked up within the hour without making the route dynamic.
+export const revalidate = 3_600;
+
 export const metadata: Metadata = {
   title: "Merch & jersey lookbook",
   description:
@@ -78,9 +82,12 @@ export default function MerchPage() {
               <p className="tnum mt-2 text-[10px] text-bone/35">
                 {colorway.swatches.map((swatch) => swatch.toUpperCase()).join(" · ")}
               </p>
+              <p className="tnum mt-1 text-[10px] text-bone/35">
+                Paper steps · {colorway.paper.map((swatch) => swatch.toUpperCase()).join(" · ")}
+              </p>
               <p className="mt-1 text-[10px] text-bone/35">
-                Capsule {String(index + 1).padStart(2, "0")} — follows the site switcher and the
-                light-theme paper steps declared in the token sheet.
+                Capsule {String(index + 1).padStart(2, "0")} — the dark steps follow the site
+                switcher; the paper steps are what a light surface must use instead.
               </p>
             </article>
           ))}

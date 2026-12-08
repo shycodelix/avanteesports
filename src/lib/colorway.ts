@@ -34,6 +34,12 @@ export interface Colorway {
   note: string;
   /** Swatch preview in dark mode; the light theme shows its own darker steps. */
   swatches: readonly [string, string, string];
+  /**
+   * The same three channels darkened to clear 4.5:1 on a light surface —
+   * mirrored from the engine SDK's `ui-rune.COLORWAYS`, which is the record
+   * this file is the sync surface of.
+   */
+  paper: readonly [string, string, string];
 }
 
 export const COLORWAYS: readonly Colorway[] = [
@@ -42,24 +48,28 @@ export const COLORWAYS: readonly Colorway[] = [
     label: "01 // Core Tricolour",
     note: "Electric vermilion, cyber mint and solar volt — the default house palette.",
     swatches: ["#ff2e55", "#00f0b5", "#ffb800"],
+    paper: ["#c01036", "#006a50", "#7a5200"],
   },
   {
     id: "volt-cobalt",
     label: "02 // Two-Tone Volt & Cobalt",
     note: "A two-tone capsule: volt leads, cobalt answers.",
     swatches: ["#ffb800", "#4d8dff", "#ffb800"],
+    paper: ["#7a5200", "#1f4fd8", "#7a5200"],
   },
   {
     id: "sunset-mint",
     label: "03 // Sunset Coral & Mint",
     note: "Warm sunset coral against the mint counter-shape.",
     swatches: ["#ff7a45", "#00f0b5", "#ff7a45"],
+    paper: ["#9d3b16", "#006a50", "#9d3b16"],
   },
   {
     id: "carbon-lime",
     label: "04 // Carbon & Acid Lime",
     note: "Near-neutral carbon with acid lime as the only chroma.",
     swatches: ["#f1ede3", "#c6f24e", "#c6f24e"],
+    paper: ["#2a2f33", "#4a6b00", "#4a6b00"],
   },
 ];
 

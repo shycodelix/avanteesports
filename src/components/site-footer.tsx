@@ -11,6 +11,7 @@ import { DISCORD_INVITE } from "@/lib/site";
 const STUDIO_LINKS = [
   { href: "/about", label: "What we do" },
   { href: "/about", label: "Studio work" },
+  { href: "/merch", label: "Merch lookbook" },
   { href: "/about", label: "Rosters" },
   { href: "mailto:avanteesports@gmail.com?subject=Work%20with%20Avante", label: "Start a project" },
 ];

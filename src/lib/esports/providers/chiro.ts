@@ -142,7 +142,7 @@ async function get(
 }
 
 /** The page's inline config: where the manifest and shards live, and the build. */
-function readPointer(html: string): {
+export function readPointer(html: string): {
   queryUrl: string;
   queryRoot: string;
   /** The page's own stamp; the manifest carries the authoritative one. */
@@ -172,7 +172,7 @@ interface Shard {
 }
 
 /** The manifest's player shards, oldest first, validated down to what we use. */
-function readPlayerShards(manifest: unknown): Shard[] {
+export function readPlayerShards(manifest: unknown): Shard[] {
   const datasets = (manifest as { datasets?: Record<string, unknown> })?.datasets;
   const players = datasets?.players as { shards?: unknown } | undefined;
   const shards = players?.shards;

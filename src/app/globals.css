@@ -558,3 +558,12 @@ html.lenis body {
     var(--color-accent-3) 67% 100%
   );
 }
+
+/*
+ * The diagonal garment cut, shared by every merch plate and any future jersey
+ * artwork: a hem that rises to the right and a shoulder notch on the left, one
+ * clip-path rather than three hand-copied polygon strings.
+ */
+.jersey-cut {
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 58% 100%, 0 94%);
+}

@@ -58,13 +58,29 @@ function Column({
 export function ChiroStatsPanel() {
   const [state, setState] = useState<PanelState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [region, setRegion] = useState<string | null>(null);
+  /** Seconds until the route's Retry-After allows another read. */
+  const [blocked, setBlocked] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
 
+    // A shared filter belongs in the URL, so a filtered board is a link: the
+    // first read hydrates it from the address bar.
+    if (attempt === 0 && typeof window !== "undefined") {
+      const fromUrl = new URLSearchParams(window.location.search).get("chiro-region");
+      if (fromUrl) setRegion(fromUrl);
+    }
+
     fetch("/api/chiro", { signal: controller.signal })
       .then(async (response) => {
+        // The route answers a failed upstream with Retry-After; honouring it
+        // here keeps a hammering reader from turning one outage into many.
+        const retryAfter = Number(response.headers.get("retry-after") ?? "0");
+        if (Number.isFinite(retryAfter) && retryAfter > 0) {
+          setBlocked(Math.min(120, Math.ceil(retryAfter)));
+        }
         const body: unknown = await response.json().catch(() => null);
         const payload = body as
           | { ok: true; data: ChiroBoard }
@@ -104,8 +120,37 @@ export function ChiroStatsPanel() {
   const retry = useCallback(() => {
     // Reset from the event, not from the effect that reacts to it.
     setState({ status: "loading" });
+    setBlocked(0);
     setAttempt((value) => value + 1);
   }, []);
+
+  // The Retry-After countdown: one tick a second until the route allows a read.
+  useEffect(() => {
+    if (blocked <= 0) return;
+    const timer = setInterval(
+      () => setBlocked((value) => (value > 1 ? value - 1 : 0)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [blocked]);
+
+  function applyRegion(next: string | null) {
+    setRegion(next);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("chiro-region", next);
+    else url.searchParams.delete("chiro-region");
+    window.history.replaceState(null, "", url);
+  }
+
+  const board = state.status === "ready" ? state.data : null;
+  const regions = board
+    ? [...new Set([...board.players, ...board.teams].map((entry) => entry.region).filter(Boolean))].sort()
+    : [];
+  const players =
+    board && region ? board.players.filter((entry) => entry.region === region) : (board?.players ?? []);
+  const teams =
+    board && region ? board.teams.filter((entry) => entry.region === region) : (board?.teams ?? []);
 
   return (
     <section className="mb-10 border border-bone/15 bg-ink-2">
@@ -122,9 +167,28 @@ export function ChiroStatsPanel() {
               the month listed, not a live scoreboard.
             </p>
           </div>
-          <span className="shrink-0 border border-bone/15 px-2 py-1 text-[10px] text-bone/55">
-            Source · chiro.gg/data/query
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="border border-bone/15 px-2 py-1 text-[10px] text-bone/55">
+              Source · chiro.gg/data/query
+            </span>
+            {board && regions.length > 1 && (
+              <label className="flex items-center gap-1.5 text-[10px] text-bone/45">
+                Region
+                <select
+                  value={region ?? ""}
+                  onChange={(event) => applyRegion(event.target.value || null)}
+                  className="border border-bone/15 bg-ink px-1.5 py-1 text-[11px] text-bone"
+                >
+                  <option value="">All</option>
+                  {regions.map((entry) => (
+                    <option key={entry} value={entry}>
+                      {entry}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
         </header>
 
         {state.status === "loading" && (
@@ -153,9 +217,10 @@ export function ChiroStatsPanel() {
             <button
               type="button"
               onClick={retry}
-              className="mt-4 border border-bone/25 px-3 py-1.5 text-[11px] text-bone/80 transition-colors hover:border-accent-1 hover:text-bone"
+              disabled={blocked > 0}
+              className="mt-4 border border-bone/25 px-3 py-1.5 text-[11px] text-bone/80 transition-colors hover:border-accent-1 hover:text-bone disabled:cursor-not-allowed disabled:border-bone/10 disabled:text-bone/35 disabled:hover:border-bone/10"
             >
-              Try again
+              {blocked > 0 ? `Try again — the source asks for a pause (${blocked}s)` : "Try again"}
             </button>
           </div>
         )}
@@ -206,7 +271,7 @@ export function ChiroStatsPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {state.data.players.map((player, index) => (
+                      {players.map((player, index) => (
                         <tr
                           key={player.id}
                           className="border-b border-bone/5 last:border-0"
@@ -243,6 +308,12 @@ export function ChiroStatsPanel() {
                     </tbody>
                   </table>
                 </div>
+                {players.length === 0 && (
+                  <p className="py-4 text-[11px] text-bone/55">
+                    No ranked player rows from this region in the month read — clear the filter
+                    to see every region.
+                  </p>
+                )}
               </div>
 
               <div className="min-w-0 xl:col-span-5">
@@ -261,7 +332,7 @@ export function ChiroStatsPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {state.data.teams.map((team) => (
+                      {teams.map((team) => (
                         <tr key={team.team} className="border-b border-bone/5 last:border-0">
                           <td className="max-w-[11rem] truncate px-2 py-1.5 text-bone">
                             {team.team}
@@ -283,6 +354,11 @@ export function ChiroStatsPanel() {
                     </tbody>
                   </table>
                 </div>
+                {teams.length === 0 && (
+                  <p className="py-4 text-[11px] text-bone/55">
+                    No team cleared the ten-map cut in this region in the month read.
+                  </p>
+                )}
               </div>
             </div>
 
