@@ -108,7 +108,9 @@ test("rankPlayerRows sorts by rating and requires every column", () => {
   const ranked = rankPlayerRows(parseCsv(higher.join("\n")));
   assert.equal(ranked.players[0].player, "delta", "a higher rating outranks more maps");
 
-  const headerless = parseCsv("player_id,player,team\n1,a,b\n");
+  // Region sits before rating in the provider's column order, so the fixture
+  // carries region and is missing rating first.
+  const headerless = parseCsv("player_id,player,team,region\n1,a,b,BR\n");
   assert.throws(
     () => rankPlayerRows(headerless),
     /no "rating" column/,
