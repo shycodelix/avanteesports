@@ -74,7 +74,7 @@ test("rankPlayerRows averages per map and sums kills over deaths", () => {
 
   assert.equal(ranked.sampledRows, 14, "every parseable row was sampled");
   assert.equal(ranked.sampledPlayers, 3, "three players appeared");
-  assert.equal(ranked.sampledTeams, 1, "one team appeared");
+  assert.equal(ranked.sampledTeams, 2, "two teams appeared — beta's transfer row lands on LOUD");
 
   assert.equal(ranked.players.length, 1, "only alpha cleared the six-map cut");
   const alpha = ranked.players[0];
@@ -89,13 +89,14 @@ test("rankPlayerRows averages per map and sums kills over deaths", () => {
 
 test("rankPlayerRows keeps the team a player finished the month on", () => {
   const ranked = rankPlayerRows(parseCsv(monthRows()));
-  // beta's rows straddle a transfer: two maps, first Sentinels then LOUD, but
-  // beta never clears the cut, so the assertion is about alpha instead — and
-  // the team table must count every row, ranked or not.
+  // beta's rows straddle a transfer: one map on Sentinels, one on LOUD — so
+  // the team table must count every row it read, ranked or not, and the club
+  // a player's last row names is the club the board shows.
   assert.equal(ranked.teams[0].team, "Sentinels");
-  assert.equal(ranked.teams[0].maps, 12, "7 alpha rows + 2 beta rows + 5 gamma rows");
-  assert.equal(ranked.teams[0].wins, 5, "alpha 3 + beta 2 + gamma 0 wins");
-  assert.equal(ranked.teams[0].winPct, 41.7, "5 of 12 maps, one place");
+  assert.equal(ranked.teams[0].maps, 13, "7 alpha rows + 1 beta row + 5 gamma rows");
+  assert.equal(ranked.teams[0].wins, 7, "alpha 3 + beta 1 + gamma 3 wins");
+  assert.equal(ranked.teams[0].winPct, 53.8, "7 of 13 maps, one place");
+  assert.equal(ranked.teams.length, 1, "LOUD's single row is under the ten-map cut");
 });
 
 test("rankPlayerRows sorts by rating and requires every column", () => {

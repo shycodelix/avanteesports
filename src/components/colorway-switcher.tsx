@@ -93,6 +93,26 @@ export function ColorwaySwitcher({ className }: { className?: string }) {
     }
   }
 
+  /**
+   * Arrow keys walk the capsule list inside the open panel, so a keyboard
+   * reader does not have to Tab through four buttons to compare swatches.
+   * The move is focus, not selection: a capsule is applied by Enter or Space,
+   * exactly like a pointer press.
+   */
+  function walkPanel(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const buttons = root.current?.querySelectorAll<HTMLButtonElement>(
+      "#colorway-panel button",
+    );
+    if (!buttons || buttons.length === 0) return;
+    const list = Array.from(buttons);
+    const current = list.indexOf(document.activeElement as HTMLButtonElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const next = list[(current + step + list.length) % list.length];
+    next?.focus();
+  }
+
   return (
     <div ref={root} className={cn("relative", className)}>
       <button
@@ -124,6 +144,7 @@ export function ColorwaySwitcher({ className }: { className?: string }) {
           id="colorway-panel"
           role="group"
           aria-label="Colourway capsules"
+          onKeyDown={walkPanel}
           className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[17.5rem] border border-bone/15 bg-ink-2 p-2 shadow-[0_18px_48px_-24px_rgba(0,0,0,0.9)]"
         >
           {COLORWAYS.map((colorway) => {
