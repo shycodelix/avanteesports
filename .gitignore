@@ -22,3 +22,8 @@ artifacts/
 
 # Temporary checkout used by the cross-repository Engine CI check.
 /.engine-source
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
+/freebuff.open-next.config.ts
+/freebuff.wrangler.jsonc
