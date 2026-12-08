@@ -128,9 +128,22 @@ test("the row cap truncates deterministically", () => {
   }
   const ranked = rankPlayerRows(parseCsv(rows.join("\n")));
   assert.equal(ranked.sampledRows, chiro.MAX_ROWS, "the cap, not the shard size, is what the board reports");
-  assert.equal(ranked.sampledPlayers, 1, "every row belongs to the one player");
-  assert.equal(ranked.players.length, 1, "the survivor clears the six-map cut");
-  assert.equal(ranked.players[0].maps, chiro.MAX_ROWS, "the cap's last row is where the read stopped");
+  assert.equal(ranked.sampledPlayers, chiro.MAX_ROWS, "one player per row — nothing was merged past the cap");
+  // Every row here is a distinct player's only map, so nobody clears the
+  // six-map ranking cut: the row cap and the player cut are separate rules,
+  // and a flood of single-map rows must not put anyone on the printed board.
+  assert.equal(ranked.players.length, 0, "no single-map row clears the six-map cut, however many there are");
+
+  // The printed twelve, on rows that do rank: fifteen players with seven maps
+  // each are cut to the board's size.
+  const wide = [HEADER];
+  for (let player = 0; player < 15; player += 1) {
+    for (let map = 0; map < 7; map += 1) {
+      wide.push(row(player + 1, `pro-${player}`, "LOUD", "EU", 1.1 + player * 0.01, 150, 20, 10, 60, 130, 1));
+    }
+  }
+  const rankedWide = rankPlayerRows(parseCsv(wide.join("\n")));
+  assert.equal(rankedWide.players.length, 12, "fifteen ranked players cut to the printed twelve");
 });
 
 test("readPointer reads the page's inline config with either quoting", () => {
