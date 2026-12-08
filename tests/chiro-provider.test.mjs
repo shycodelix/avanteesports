@@ -119,14 +119,18 @@ test("rankPlayerRows sorts by rating and requires every column", () => {
 });
 
 test("the row cap truncates deterministically", () => {
+  // One player across the cap, so the ranking cut has something to rank: the
+  // board reports the cap, not the shard size, and the survivor's map count
+  // says the truncation happened at a row boundary.
   const rows = [HEADER];
   for (let index = 0; index < chiro.MAX_ROWS + 1; index += 1) {
-    rows.push(row(index + 1, `player-${index}`, "Sentinels", "BR", 1.2, 150, 20, 10, 60, 130, 1));
+    rows.push(row(7, "cap", "Sentinels", "BR", 1.2, 150, 20, 10, 60, 130, 1));
   }
   const ranked = rankPlayerRows(parseCsv(rows.join("\n")));
   assert.equal(ranked.sampledRows, chiro.MAX_ROWS, "the cap, not the shard size, is what the board reports");
-  assert.equal(ranked.sampledPlayers, chiro.MAX_ROWS, "one player per row — nothing was merged past the cap");
-  assert.equal(ranked.players.length, 12, "the ranking still cuts to the printed twelve");
+  assert.equal(ranked.sampledPlayers, 1, "every row belongs to the one player");
+  assert.equal(ranked.players.length, 1, "the survivor clears the six-map cut");
+  assert.equal(ranked.players[0].maps, chiro.MAX_ROWS, "the cap's last row is where the read stopped");
 });
 
 test("readPointer reads the page's inline config with either quoting", () => {
