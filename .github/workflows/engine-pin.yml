@@ -103,7 +103,12 @@ jobs:
         if: always()
         env:
           REV: ${{ steps.resolved.outputs.revision }}
+          RUN_URL: ${{ steps.resolved.outputs.run_url }}
+          RUN_STARTED: ${{ steps.resolved.outputs.run_started_at }}
         run: |
           echo "## Avante Engine pin" >> "$GITHUB_STEP_SUMMARY"
           echo "- Resolved: \`${REV:-none}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Committed: \`$(node -p 'require("./engine.lock.json").revision')\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$RUN_URL" ]; then
+            echo "- Justifying run: [engine CI]($RUN_URL), started \`${RUN_STARTED:-unknown}\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
