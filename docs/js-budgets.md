@@ -22,10 +22,11 @@ to police a route:
 
 ## Baseline
 
-The ceilings are the first measured CI build (24 chunks, 309.5 kB total, largest
-chunk 71.3 kB) plus about 10%: `341 kB` total and `79 kB` for one chunk. CI runs
-the script without `--report`, so a build that grows past either figure fails
-instead of being noticed later.
+The ceilings are the latest measured CI build (27 chunks, 319.2 kB total, largest
+chunk 71.3 kB — the lookbook gained the stacked-wordmark jersey variant) plus
+about 10%: `351 kB` total and `79 kB` for one chunk. CI runs the script without
+`--report`, so a build that grows past either figure fails instead of being
+noticed later.
 
 When a dependency is added deliberately, re-measure and raise the number in the
 same commit, with the reason in the message — a budget that is quietly lifted is
