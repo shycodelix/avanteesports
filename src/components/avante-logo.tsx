@@ -43,6 +43,19 @@ const ARC =
   "M8850.7,1773.8c-438.07,227.15-879.74,744.55-1452.54,1706.36 c-64.37,108.4-133.52,221.19-152.89,250.19c-36.59,54.38-511.26,507.92-722.44,689.37c-138,119.12-343.51,273.22-454.53,343.1 c-121.47,76.25-296.86,159.66-411.13,195.37c-89.32,27.79-122.71,33.39-243.37,36.15c-115.46,3.2-154.06,1.16-219.64-16.68 c-242.57-63.57-577.23-258.5-927.19-540.07c-181.04-146.15-452.13-392.36-598.57-542.47 c-100.13-102.07-129.52-139.75-171.39-221.99c-63.57-123.12-219.64-374.49-326.25-525.79 c-44.25-62.77-100.13-142.95-123.87-177.52c-66.77-95.72-287.62-378.45-431.59-552.75c-207.95-250.19-455.76-478.53-720.45-665.17 c-17.29-11.52-8.44-12.68,59.13-9.55c279.16,11.52,914.34,57.17,999.25,71.09c315.8,52.05,578.45,181.45,816.17,404.68 c184.24,173.14,196.29,190.64,535.43,809.29c59.13,106.44,125.91,230.31,150.42,276.37c59.5,111.6,232.93,425.68,299.67,542.47 c170.95,301.39,366.86,557.93,484.35,634.99c77.63,52.42,159.27,62.77,235.74,29.39c98.17-41.7,249.82-206.52,401.84-434.87 c55.93-84.57,142-239.06,299.26-542.47c160.5-310.92,483.55-847.06,647.25-1074.58c129.16-180.29,275.52-349.06,361.64-418.96 c95.72-77.42,195.1-122.32,366.06-164.82c313.4-77.42,615.03-111.6,1119.92-126.27l242.14-6.35L8850.7,1773.8z";
 
 /**
+ * The mark's paths live in the artwork's own Illustrator space (coordinates in
+ * the thousands); `avante-mark.svg` — the published asset these paths were
+ * taken from — wraps them in this transform to land them in the 1080 box. The
+ * component applies the same wrapper, so the drawn mark and the published
+ * asset are one geometry: without it the raw coordinates fall outside the
+ * viewBox and every variant renders an empty plate.
+ */
+const MARK_SPACE = "translate(0, 910) scale(0.1, -0.1)";
+
+/** The mark's bounds once MARK_SPACE is applied, read from the paths:
+ *  x 190–891, y 100–980 — near-centred in the box, 701 wide × 880 tall. */
+
+/**
  * The wordmark's own letter artwork, extracted from
  * `public/brand/avante-logo-white.svg` — the same six paths the site's brand
  * asset draws, so the jersey lockup and the published logo are one artwork,
@@ -83,16 +96,22 @@ export function AvanteLogo({
         shapeRendering="geometricPrecision"
         className={cn("block h-full w-full", className)}
       >
-        {/* The mark, scaled into the plate's upper half — the same three paths
-            every other variant draws, so one artwork drives every lockup. */}
-        <g transform="translate(243, 90) scale(0.55)">
-          <path d={SWEEP} fill={primary} />
-          <path d={ARC} fill={third} stroke={stroke ? edge : undefined} strokeWidth={stroke ? 10 : undefined} strokeLinejoin="round" />
-          <path d={BLADE} fill={secondary} stroke={stroke ? edge : undefined} strokeWidth={stroke ? 10 : undefined} strokeLinejoin="round" />
+        {/* The mark at 0.7 — its 701×880 box becomes 491×616, centred on x —
+            over the wrapper that puts the artwork where the published asset
+            puts it. The same three paths every other variant draws, so one
+            artwork drives every lockup. */}
+        <g transform="translate(162, 103) scale(0.7)">
+          <g transform={MARK_SPACE}>
+            <path d={SWEEP} fill={primary} />
+            <path d={ARC} fill={third} stroke={stroke ? edge : undefined} strokeWidth={stroke ? 20 : undefined} strokeLinejoin="round" />
+            <path d={BLADE} fill={secondary} stroke={stroke ? edge : undefined} strokeWidth={stroke ? 20 : undefined} strokeLinejoin="round" />
+          </g>
         </g>
-        {/* The wordmark: the site's real letter artwork, scaled into the lower
-            band (letters land at y 690–799, centred on x). */}
-        <g fill={tertiary} transform="translate(-388.5, 351.5) scale(0.82)">
+        {/* The wordmark: the site's real letter artwork at 0.523 — the six
+            letters come out 490 wide, the same width as the mark above them,
+            and land at y 837–906 so the whole stack (y 173–906) is centred
+            with even margins. */}
+        <g fill={tertiary} transform="translate(-52, 621) scale(0.523)">
           {WORDMARK.map((d) => (
             <path key={d.slice(0, 24)} d={d} />
           ))}
@@ -109,20 +128,27 @@ export function AvanteLogo({
       aria-label={title}
       shapeRendering="geometricPrecision"
       className={cn("block h-full w-full", className)}
-      fill={split ? `url(#${gradientId})` : undefined}
     >
       {split && (
         <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
+          {/* userSpaceOnUse resolves in the space the referencing path is
+              drawn in — the artwork's own space inside MARK_SPACE — so the
+              vector spans the mark's real bounds, not the box's. */}
+          <linearGradient id={gradientId} x1="1895" y1="1742" x2="8913" y2="8100" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor={primary} />
             <stop offset="100%" stopColor={third} />
           </linearGradient>
         </defs>
       )}
+      {/* Stroke widths are declared in the artwork's space, so the 0.1 scale
+          MARK_SPACE applies is part of the arithmetic: 120 → 12 units of the
+          box, the stitch weight the outline reads at; 60 → 6, the hairline
+          the sticker edge wants. */}
       <g
-        fill={outline || split ? "none" : undefined}
+        transform={MARK_SPACE}
+        fill={outline ? "none" : split ? `url(#${gradientId})` : undefined}
         stroke={outline ? edge : undefined}
-        strokeWidth={outline ? 16 : undefined}
+        strokeWidth={outline ? 120 : undefined}
         strokeLinejoin="round"
       >
         <path d={SWEEP} fill={outline || split ? undefined : primary} />
@@ -130,13 +156,13 @@ export function AvanteLogo({
           d={ARC}
           fill={outline || split ? undefined : third}
           stroke={!outline && stroke ? edge : undefined}
-          strokeWidth={!outline && stroke ? 6 : undefined}
+          strokeWidth={!outline && stroke ? 60 : undefined}
         />
         <path
           d={BLADE}
           fill={outline || split ? undefined : secondary}
           stroke={!outline && stroke ? edge : undefined}
-          strokeWidth={!outline && stroke ? 6 : undefined}
+          strokeWidth={!outline && stroke ? 60 : undefined}
         />
       </g>
     </svg>

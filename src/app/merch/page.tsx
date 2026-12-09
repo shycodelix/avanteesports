@@ -52,7 +52,7 @@ export default function MerchPage() {
         description="Four colourway capsules, one mark system. Switch the capsule to preview the match jersey, hoodie chest and cap sticker — what changes is the accent channels only, the ground and the cut stay."
         meta={[
           { label: "Capsules", value: String(COLORWAYS.length) },
-          { label: "Mark variants", value: "4" },
+          { label: "Mark variants", value: "5" },
           { label: "Plates", value: "3" },
         ]}
       />

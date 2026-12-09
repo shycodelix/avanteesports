@@ -59,7 +59,14 @@ const PLATES: Plate[] = [
           backgroundColor: "var(--color-ink)",
         }}
       >
-        <div className="h-[30%] w-[42%] p-2">
+        {/* The mark gets the jersey's own ink ground: the plate's diagonal
+            blocks are painted with the same accent tokens the mark's channels
+            use, so a channel drawn on its own block disappears. A solid panel
+            under the print is what a real jersey gives its chest mark. */}
+        <div
+          className="h-[30%] w-[42%] p-2"
+          style={{ backgroundColor: "var(--color-ink)" }}
+        >
           <AvanteLogo variant={variant} />
         </div>
         <p className="tnum mt-auto p-4 text-[64px] font-extrabold leading-none tracking-[-0.06em] text-bone">
