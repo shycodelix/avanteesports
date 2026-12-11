@@ -1,7 +1,7 @@
 {
   "name": "@avante/embedded",
   "format": 1,
-  "revision": "48ec810",
+  "revision": "7e0cec0",
   "source": "packages/avante-engine-sdk/src",
   "documents": [
     "AVA_MEMORY.md",
