@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { SourceCredit } from "@/components/source-credit";
 import { summariseBoard } from "@/lib/esports/summary";
 import type { LiveBoard } from "@/lib/esports/types";
 
@@ -96,6 +97,15 @@ export function LiveStats({ board, className }: { board: LiveBoard; className?: 
             </ul>
           )}
         </div>
+      </div>
+      <div className="border-t border-bone/10 px-4 py-2">
+        <SourceCredit
+          label={
+            summary.providers.length
+              ? summary.providers.map((provider) => provider.id).join(", ")
+              : "no provider connected"
+          }
+        />
       </div>
     </section>
   );

@@ -1,6 +1,9 @@
 # AGENTS.md — how to work in this repo
 
-Small commits, clear messages. Free and open source only: MIT, Apache-2.0, BSD, ISC, CC0, CC-BY (with credit) and OFL fonts. Nothing paid.
+Small commits, clear messages. **A block that shows another source's data
+credits that source in the block** — one muted line, via
+`<SourceCredit />`; the rule lives in `docs/ATTRIBUTION.md`. Free and open
+source only: MIT, Apache-2.0, BSD, ISC, CC0, CC-BY (with credit) and OFL fonts. Nothing paid.
 
 ## Agent skills (mirrored from `shycodelix/avante`)
 

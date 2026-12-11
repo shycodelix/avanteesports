@@ -1,0 +1,14 @@
+# Attribution
+
+The rule, from Andy (2026-12-11): **a block that shows another source's data
+credits that source, quietly, in the block.**
+
+- Use `<SourceCredit label="…" href="…" />` from `src/components/source-credit.tsx`.
+- Name the source as a reader can check it: `chiro.gg/data/query`, not "our
+  data partner".
+- Put it under the block, in the same card: one muted line, no logo wall.
+- A block that counts only our own rows does not need one.
+- Where it applies today: the chiro pro board, the live stats block (one line
+  naming the providers it counted), and any future standings or schedule block.
+- A credit is never a claim of a partnership; it says where the numbers came
+  from.
