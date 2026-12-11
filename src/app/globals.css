@@ -492,7 +492,25 @@ html.lenis body {
   --color-cobalt-2: var(--color-accent-1);
 }
 
+/* The original mark: the default capsule, black and white. */
+[data-colorway="mono"] {
+  --color-accent-1: #f6f3ec;
+  --color-accent-2: #8a8a8a;
+  --color-accent-3: #f6f3ec;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
 /* The light theme keeps the same capsules but swaps in paper-legible steps. */
+[data-theme="light"][data-colorway="mono"] {
+  --color-accent-1: #1a1a1a;
+  --color-accent-2: #595959;
+  --color-accent-3: #1a1a1a;
+  --color-cobalt: var(--color-accent-1);
+  --color-cobalt-2: var(--color-accent-1);
+}
+
+
 [data-theme="light"][data-colorway="core"] {
   --color-accent-1: #c01036;
   --color-accent-2: #006a50;
