@@ -22,6 +22,15 @@ function teamFor(m: BoardMatch, side: "home" | "away") {
   return getTeamOrFallback(entry.teamId, entry.name, entry.short, entry.logoUrl);
 }
 
+/** PandaScore tournament names arrive as slugs; the same words, readable. */
+function leagueTitle(league: Tournament): string {
+  if (league.short && league.short !== league.name) return league.short;
+  return league.name
+    .split("-")
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(" ");
+}
+
 function MatchCardRow({ m }: { m: BoardMatch }) {
   const home = teamFor(m, "home");
   const away = teamFor(m, "away");
@@ -155,7 +164,6 @@ function WireLead({ item }: { item: FeedItem }) {
         )}
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <Chip>{item.category}</Chip>
-          <Chip>{item.source}</Chip>
         </div>
         <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-bone/40 tnum">
           <span className="uppercase">{item.source}</span>
@@ -381,9 +389,9 @@ export function HubHome({
                       {league.short.slice(0, 3).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium text-bone">{league.name}</span>
+                      <span className="block truncate text-[14px] font-medium text-bone">{leagueTitle(league)}</span>
                       <span className="block truncate text-[12px] text-bone/45">
-                        {[league.short, league.stage].filter(Boolean).join(" · ")}
+                        {league.stage ?? league.status}
                       </span>
                     </span>
                   </Link>

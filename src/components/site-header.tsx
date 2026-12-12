@@ -107,7 +107,7 @@ export function SiteHeader({
               <AvanteLogo variant="tricolor" />
             </span>
             <span
-              className="brand-mask hidden h-12 w-[10rem] transition-transform duration-300 group-hover:scale-[1.03] sm:block"
+              className="brand-mask brand-mask-word h-12 w-[10rem] transition-transform duration-300 group-hover:scale-[1.03]"
               aria-hidden
             />
           </Link>

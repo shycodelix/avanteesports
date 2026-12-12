@@ -562,6 +562,22 @@ html.lenis body {
   mask-size: 160px auto;
 }
 
+/*
+ * The header wordmark: mark only below `sm`, wordmark from `sm` up. This has
+ * to live beside `.brand-mask` because that unlayered `display: block` beats
+ * Tailwind's layered `hidden`, which left both lockups rendering at phone
+ * width and pushed the header 23px past a 393px viewport.
+ */
+.brand-mask-word {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .brand-mask-word {
+    display: block;
+  }
+}
+
 .brand-mask-lg {
   -webkit-mask-size: 200px auto;
   mask-size: 200px auto;
