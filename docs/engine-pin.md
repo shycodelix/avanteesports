@@ -1,7 +1,7 @@
 # The Avante Engine pin
 
-`engine.lock.json` names a commit of `shycodelix/avante`. Two things have to be
-true about it, and `scripts/check-engine-pin.mjs` checks both:
+`engine.lock.json` names a commit of `shycodelix/avante`. Three things have to be
+true about it, and `scripts/check-engine-pin.mjs` checks all three:
 
 1. **It is the commit this app is built against.** With a checkout path as the
    first argument, the script reads that checkout's `HEAD` and fails unless it
@@ -10,6 +10,12 @@ true about it, and `scripts/check-engine-pin.mjs` checks both:
    made on one machine and never pushed builds there and nowhere else. When the
    checkout has an `origin/master`, the script asks git whether the pin is an
    ancestor of it (`merge-base --is-ancestor`).
+3. **It is the tip of `master`.** Ancestry is not enough: a pin sixty commits
+   behind the branch is still an ancestor, and it passed while claiming to be
+   the engine this site builds against. `--remote` now compares the pin with the
+   head of `origin/master` and fails with the distance in commits when the pin is
+   behind it. `engine:pin` calls the same check, so a stale revision is written
+   and then rejected, and the previous one comes back.
 
 ## Why the CI step passes `--fetch`
 

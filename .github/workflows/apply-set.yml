@@ -1,0 +1,82 @@
+name: Apply a published patch set
+
+# The engine publishes a patch set under `patches/<name>/000N/` in
+# shycodelix/avante; this repo lands the one a dispatch names, after its own
+# checks pass. The set is fetched from the engine repo, so a second tree is
+# never written to, and nothing is committed unless `npm test` passes on the
+# applied tree.
+#
+# A set may not touch `.github/workflows/`: GITHUB_TOKEN cannot push a workflow
+# file, and the run would fail at the push anyway. Workflow files land by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "Patch set in shycodelix/avante, e.g. engine-pin-avanteesports/0001"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: buffy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch the patch set
+        env:
+          SET: ${{ inputs.set }}
+        run: |
+          set -eu
+          mkdir -p /tmp/set
+          curl -fsSL "https://api.github.com/repos/shycodelix/avante/contents/patches/${SET}?ref=master" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);for(const f of j){if(f.name.endsWith(".patch"))console.log(f.download_url)}})' \
+            > /tmp/set/urls.txt
+          test -s /tmp/set/urls.txt
+          n=0
+          while read -r url; do
+            n=$((n+1))
+            curl -fsSL "$url" -o "/tmp/set/$(printf '%03d' "$n").patch"
+          done < /tmp/set/urls.txt
+          ls -l /tmp/set
+
+      - name: Apply, verify, land
+        env:
+          SET: ${{ inputs.set }}
+        run: |
+          set -eu
+          git config user.name "buffy worker"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch --all --prune --tags
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+          echo "session on $GITHUB_REPOSITORY @ $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          for f in $(ls /tmp/set/*.patch | sort); do
+            if grep -qE '^diff --git a/\.github/workflows/' "$f"; then
+              echo "::error::refuse $f: a patch set may not change a workflow file"
+              exit 1
+            fi
+            git apply --check "$f"
+            git apply "$f"
+            echo "applied $(basename "$f")"
+          done
+          if [ -f package.json ]; then
+            npm ci
+            npm test
+          fi
+          git add -A
+          git commit -m "chore(esports): apply the engine patch set ${SET}"
+          git push
+          echo "landed: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"

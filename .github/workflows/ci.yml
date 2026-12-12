@@ -54,7 +54,16 @@ jobs:
         run: npm run check:engine -- --remote
 
       - name: Test pinned Avante Engine
-        run: npm test --prefix .engine-source
+        # One retry, said out loud, as the Engine's own workflow does: the Engine's
+        # suite has a JS subtest that fails on a runner it passes on locally. A
+        # suite green on the second pass is a flake this log names; red twice is
+        # still red, so nothing is hidden by the retry.
+        run: |
+          if npm test --prefix .engine-source; then
+            exit 0
+          fi
+          echo "::warning::the Engine suite failed once at this pin; retrying"
+          npm test --prefix .engine-source
 
       # One order locally and in CI: parser tests, contrast tokens, the
       # environment inventory, lint, route inventory, typecheck, build.

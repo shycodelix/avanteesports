@@ -8,6 +8,7 @@ import { CreatorCard } from "@/components/creator-card";
 import { PageHeader } from "@/components/page-header";
 import { Reveal } from "@/components/reveal";
 import { SectionHeading } from "@/components/section-heading";
+import { enginePin } from "@/lib/engine-pin";
 import {
   getAgencyPillars,
   getBrand,
@@ -25,6 +26,30 @@ const aboutCard = {
   url: "/about/opengraph-image",
   alt: "About Avante Esports — four pillars, one studio",
 };
+
+/** The engine's path from its own repository to this page, in four steps. */
+const ENGINE_STEPS = [
+  {
+    title: "The engine changes",
+    detail:
+      "Work lands on the engine's master branch, in its own repository. It is written and tested there, not in this site.",
+  },
+  {
+    title: "Its own CI passes",
+    detail:
+      "The engine runs its test suite on every commit. Only a commit whose run finished green becomes a candidate here.",
+  },
+  {
+    title: "This site pins it",
+    detail:
+      "engine.lock.json names one exact commit. Our CI fetches that commit and fails if it is not the tip of master.",
+  },
+  {
+    title: "Build, then report",
+    detail:
+      "The site builds against that pin, and /api/health reports the same revision, so the claim can be checked from outside.",
+  },
+];
 
 export const metadata: Metadata = {
   title: "About & portfolio",
@@ -466,6 +491,73 @@ export default async function AboutPage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* ── Avante Engine ────────────────────────────────────────────────── */}
+      <section
+        id="engine"
+        className="scroll-mt-24 border-t border-bone/10 bg-ink-2"
+      >
+        <div className="wrap py-16 md:py-20">
+          <SectionHeading
+            eyebrow="Under the hood"
+            title="The Avante Engine"
+            description="The engine is our own software, kept in a public repository: the data layer behind the live numbers, and the design tokens behind the interfaces. This site pins one exact commit of it, and four steps take a change from there to here."
+          />
+
+          <ol className="mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {ENGINE_STEPS.map((step, index) => (
+              <li
+                key={step.title}
+                className="relative border-t border-bone/15 pt-5"
+              >
+                <span
+                  aria-hidden
+                  className="absolute -top-[5px] left-0 h-[9px] w-[9px] bg-cobalt"
+                />
+                <span className="text-[10px] text-bone/30 tnum">
+                  0{index + 1}
+                </span>
+                <h3 className="mt-2 font-display text-[1.05rem] leading-tight tracking-[-0.02em] text-bone">
+                  {step.title}
+                </h3>
+                <p className="mt-2 text-[11px] leading-relaxed text-bone/50">
+                  {step.detail}
+                </p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-10 flex flex-col gap-5 border-t border-bone/15 pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[12px] leading-relaxed text-bone/55">
+              This build is pinned to{" "}
+              <a
+                href={enginePin.commit}
+                target="_blank"
+                rel="noreferrer"
+                className="text-bone/85 underline decoration-bone/25 underline-offset-4 transition-colors hover:text-bone"
+              >
+                <span className="tnum">{enginePin.short}</span>
+              </a>{" "}
+              on{" "}
+              <span className="text-bone/75">{enginePin.repository}</span>.
+            </p>
+            <a
+              href={`https://github.com/${enginePin.repository}`}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex shrink-0 items-center gap-3 border border-bone/20 px-4 py-2.5 text-[12px] text-bone/80 transition-colors hover:border-cobalt hover:text-bone"
+            >
+              Read the source on GitHub
+              <span
+                aria-hidden
+                className="transition-transform duration-300 group-hover:translate-x-1"
+              >
+                →
+              </span>
+            </a>
+          </div>
         </div>
       </section>
 

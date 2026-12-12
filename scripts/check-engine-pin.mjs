@@ -146,10 +146,21 @@ if (remoteMode) {
     if (temporary) rmSync(checkout, { recursive: true, force: true });
   }
 
+  // Ancestry is not enough. A pin sixty commits behind `master` is still an
+  // ancestor, so it passed the check above while claiming to be the engine this
+  // site builds against. The claim is only true at the tip, and the distance is
+  // what names the fix, so a stale pin fails here and says how stale it is.
+  if (branchHead !== revision) {
+    console.error(
+      `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of ` +
+        `origin/master (${branchHead}) of ${lock.repository}`,
+    );
+    process.exit(1);
+  }
+
   console.log(
     `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
-      `(on origin/master of ${lock.repository}, ` +
-      `${branchHead === revision ? "at the head" : `${behind} commit${behind === 1 ? "" : "s"} behind ${branchHead.slice(0, 12)}`})`,
+      `(at the head of origin/master of ${lock.repository})`,
   );
 } else if (source) {
   const checkout = path.resolve(root, source);
