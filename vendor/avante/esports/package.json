@@ -1,0 +1,8 @@
+{
+  "name": "@avante/esports",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./esports/index.js",
+  "exports": { ".": "./esports/index.js" }
+}

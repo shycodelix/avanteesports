@@ -1,23 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArticleCard } from "@/components/article-card";
-import { CreatorCard } from "@/components/creator-card";
-import { HubGrid } from "@/components/hub-grid";
-import { Reveal } from "@/components/reveal";
+import { HubHome } from "@/components/hub-home";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusBadge } from "@/components/status-badge";
 import { openGraphBase } from "@/lib/site";
 import {
   getArticles,
-  getCreators,
-  getHubs,
-  getLiveMatches,
-  getTitles,
+  getLiveBoard,
   getUpcomingEvents,
-  getUpcomingMatches,
 } from "@/lib/content";
-import { formatDateRange, formatKickoff } from "@/lib/format";
+import { getWireNewsCached } from "@/lib/esports/wire";
+import { formatDateRange } from "@/lib/format";
 import { eventDayHref } from "@/lib/event-window";
 
 export const metadata: Metadata = {
@@ -25,158 +19,93 @@ export const metadata: Metadata = {
   openGraph: openGraphBase("/"),
 };
 
-// Competition strips and hub counts come from live providers, and the board is
-// empty during `next build`. Prerendering would ship a blank page that stays
-// blank until its first revalidation, so these render per request; the provider
-// layer is what caches, not the page.
+// Per-request: provider boards are empty at build time by design, and an
+// auto-hidden block must never be prerendered blank.
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [articles, liveMatches, upcomingMatches, events, hubs, titles, creators] =
-    await Promise.all([
-      getArticles(),
-      getLiveMatches(),
-      getUpcomingMatches(3),
-      getUpcomingEvents(3),
-      getHubs(),
-      getTitles(),
-      getCreators(),
-    ]);
+  const [articles, board, events, wire] = await Promise.all([
+    getArticles(),
+    getLiveBoard(),
+    getUpcomingEvents(3),
+    getWireNewsCached().catch(() => ({ items: [], status: [] })),
+  ]);
 
-  const lead = articles.find((article) => article.featured) ?? articles[0];
-  const latest = articles.filter((article) => article.id !== lead?.id).slice(0, 4);
-  const slateMatches =
-    liveMatches.length > 0
-      ? [...liveMatches, ...upcomingMatches].slice(0, 3)
-      : upcomingMatches.slice(0, 3);
+  const lead = articles.find((a) => a.featured) ?? articles[0];
+  const deskRest = articles.filter((a) => a.id !== lead?.id);
+  const byCat = (c: string) => wire.items.filter((i) => i.category === c);
 
-  // The full featured roster, founder included: the homepage spotlights the
-  // people making the content, and the org chart itself lives on `/about`.
-  const featuredCreators = creators.slice(0, 5);
+  const leagues = board.tournaments.slice(0, 10).map((t) => ({
+    name: t.short || t.name,
+    detail: t.status,
+    href: "/leagues",
+    sourceUrl: "https://avanteesports.vercel.app/leagues",
+    fetchedAt: board.generatedAt,
+  }));
+  const topTeams = board.teamRecords.slice(0, 5).map((r) => ({
+    name: r.name,
+    detail: `${r.wins}W–${r.losses}L`,
+    sourceUrl: "https://avanteesports.vercel.app/matches",
+    fetchedAt: board.generatedAt,
+  }));
+  const statusLines = [
+    ...wire.status.map((s) => `${s.id}: ${s.rows} rows · fetched ${s.fetchedAt}${s.note ? ` · ${s.note}` : ""}`),
+    ...board.health.map((h) => `${h.id}: ${h.items} rows${h.note ? ` · ${h.note}` : ""}`),
+  ];
 
   return (
     <>
-      {/* Title ticker */}
-      <div className="marquee overflow-hidden border-b border-bone/10 bg-ink-2">
-        <div className="marquee-track">
-          {[0, 1].map((copy) => (
-            <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
-              {titles.map((title) => (
-                <span
-                  key={`${copy}-${title.id}`}
-                  className="flex items-center gap-6 whitespace-nowrap px-6 py-3 text-[11px] text-bone/40"
-                >
-                  {title.name}
-                  <span className="h-1 w-1 rotate-45 bg-cobalt/70" aria-hidden />
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Newsroom ─────────────────────────────────────────────────────── */}
-      <section className="wrap py-20 md:py-28">
+      <section className="wrap pt-14 pb-2">
         <SectionHeading
           as="h1"
-          eyebrow="The wire"
-          title="Dispatches from the desk"
-          description="Reported, confirmed, or clearly labelled as a rumour. The newsroom runs from Cebu, covering the Philippine scene and every title we follow."
+          eyebrow="Avante Esports"
+          title="News and data, as it lands"
+          description="Matches, transfers and the wire — every block here shows only when a real source returns real rows, credited at the foot of the block."
           action={{ href: "/news", label: "All stories" }}
         />
-
-        {lead && (
-          <Reveal className="mt-12">
-            <ArticleCard article={lead} variant="lead" />
-          </Reveal>
-        )}
-
-        <div className="card-grid-motion mt-14 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {latest.map((article) => (
-            <ArticleCard key={article.id} article={article} />
-          ))}
-        </div>
       </section>
 
-      {/* ── Featured creators ────────────────────────────────────────────── */}
-      {featuredCreators.length > 0 && (
-        <section className="wrap pb-20 md:pb-28">
-          <SectionHeading
-            eyebrow="Featured creators"
-            title="The people who make the scene"
-            description="Creators on the Avante roster — the channels, the focus and the work they publish between events."
-            action={{ href: "/about", label: "The full roster" }}
-          />
+      <HubHome
+        schedule={board.upcoming}
+        results={board.results}
+        deskLead={lead}
+        deskRest={deskRest}
+        wireLatest={wire.items}
+        wireLeaks={byCat("leaks")}
+        wireInterviews={byCat("interviews")}
+        wireFeatures={byCat("features")}
+        leagues={leagues}
+        topTeams={topTeams}
+        statusLines={statusLines}
+        live={board.live}
+        fetchedAt={board.generatedAt}
+      />
 
-          <div className="card-grid-motion mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {featuredCreators.map((creator) => (
-              <CreatorCard key={creator.handle} creator={creator} />
+      {events.length > 0 && (
+        <section className="wrap py-16">
+          <SectionHeading
+            eyebrow="Calendar"
+            title="Where we will be next"
+            action={{ href: "/events", label: "Full calendar" }}
+          />
+          <div className="mt-8 border-t border-bone/15">
+            {events.map((event) => (
+              <Link
+                key={event.id}
+                href={eventDayHref(event.startDate)}
+                className="group grid gap-3 border-b border-bone/10 py-5 transition-colors hover:bg-bone/[0.02] md:grid-cols-[150px_1fr_auto] md:items-center md:gap-6"
+              >
+                <span className="text-[11px] text-bone/45 tnum">{formatDateRange(event.startDate, event.endDate)}</span>
+                <span>
+                  <span className="block text-[15px] leading-snug text-bone">{event.name}</span>
+                  <span className="mt-1 block text-[11px] text-bone/40">{event.venue} · {event.city}, {event.country}</span>
+                </span>
+                <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />
+              </Link>
             ))}
           </div>
         </section>
       )}
-
-      {/* ── Hubs ─────────────────────────────────────────────────────────── */}
-      <section className="border-y border-bone/10 bg-ink-2">
-        <div className="wrap py-20 md:py-28">
-          <SectionHeading
-            eyebrow="The hub"
-            title="Every desk, one newsroom"
-            description="Matches, tournaments and Dota 2 statistics appear here only when connected providers return data."
-            action={{ href: "/matches", label: "Live now" }}
-          />
-          <div className="mt-12">
-            <HubGrid hubs={hubs} />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Calendar ─────────────────────────────────────────────────────── */}
-      <section className="wrap py-20 md:py-28">
-        <SectionHeading
-          eyebrow="Calendar"
-          title="Where we will be next"
-          description="LANs, online cups, studio nights and the one open-build evening a month. Avante events are marked; the rest are worth the trip."
-          action={{ href: "/events", label: "Full calendar" }}
-        />
-
-        <div className="mt-10 border-t border-bone/15">
-          {events.map((event) => (
-            <Link
-              key={event.id}
-              href={eventDayHref(event.startDate)}
-              className="group grid gap-3 border-b border-bone/10 py-5 transition-colors hover:bg-bone/[0.02] md:grid-cols-[150px_1fr_auto] md:items-center md:gap-6"
-            >
-              <span className="text-[11px] text-bone/45 tnum">
-                {formatDateRange(event.startDate, event.endDate)}
-              </span>
-              <span>
-                <span className="block text-[15px] leading-snug text-bone transition-colors group-hover:text-bone">
-                  {event.name}
-                </span>
-                <span className="mt-1 block text-[11px] text-bone/40">
-                  {event.venue} · {event.city}, {event.country}
-                </span>
-              </span>
-              <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />
-            </Link>
-          ))}
-        </div>
-
-        <p className="mt-6 text-[11px] text-bone/35">
-          All times PHT. Broadcast links and brackets live on the matches desk.
-        </p>
-      </section>
-
-      {/* Small print for the ticker's static timestamp */}
-      <div className="border-t border-bone/10">
-        <div className="wrap flex flex-wrap items-center justify-between gap-2 py-4 text-[10px] text-bone/25">
-          <span>
-            Next broadcast: {slateMatches[0] ? formatKickoff(slateMatches[0].startsAt) : "TBC"} PHT
-          </span>
-          <span>Scores and times come from connected provider feeds</span>
-        </div>
-      </div>
     </>
   );
 }

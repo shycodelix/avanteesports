@@ -1,0 +1,23 @@
+Avante Esports — third-party data licences
+
+Liquipedia (liquipedia.net)
+  Content is licensed CC BY-SA 3.0 (Creative Commons Attribution-ShareAlike 3.0).
+  Any block built from Liquipedia data carries a credit line naming Liquipedia
+  and this licence, and share-alike applies to derivative works.
+  https://creativecommons.org/licenses/by-sa/3.0/
+  https://liquipedia.net/api-terms-of-use
+
+OpenDota (opendota.com)
+  Match data via the public OpenDota API. Credited per block.
+
+PandaScore (pandascore.co, free tier)
+  Fixtures/standings via the free fixtures plan; credited per block.
+
+Riot Esports API (esports-api.lolesports.com)
+  Used only with a registered key; credited per block when connected.
+
+Dexerto / Dot Esports RSS
+  Headline and feed-provided summary lines shown with a link to the original
+  article and a per-outlet credit line. Full text is never republished here.
+
+All other site content is Avante's own.

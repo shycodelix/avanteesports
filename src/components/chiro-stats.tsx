@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { ChiroBoard, ChiroFailureReason } from "@/lib/esports/providers/chiro";
+import { SourceCredit } from "@/components/source-credit";
 
 /**
  * The chiro.gg board, fetched after paint.
@@ -176,9 +177,7 @@ export function ChiroStatsPanel() {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className="border border-bone/15 px-2 py-1 text-[10px] text-bone/55">
-              Source · chiro.gg/data/query
-            </span>
+            <SourceCredit label="chiro.gg/data/query" href="https://chiro.gg" />
             {board && regions.length > 1 && (
               <label className="flex items-center gap-1.5 text-[10px] text-bone/45">
                 Region

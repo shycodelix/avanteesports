@@ -1,0 +1,8 @@
+{
+  "name": "@avante/datasource",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./datasource/index.js",
+  "exports": { ".": "./datasource/index.js" }
+}
