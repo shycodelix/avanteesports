@@ -5,7 +5,7 @@ import { formatRelAge } from "@avante/feed";
 import { RequireData } from "@/components/require-data";
 import { CreditLine } from "@/components/credit-line";
 import { formatKickoff } from "@/lib/format";
-import type { Match } from "@/lib/types";
+import type { BoardMatch } from "@/lib/esports/types";
 import type { FeedItem } from "@/lib/esports/wire";
 import type { Article } from "@/lib/types";
 
@@ -13,7 +13,7 @@ const label = "text-[12px] font-normal text-bone/40";
 const toggle = (active: boolean) =>
   `h-[26px] rounded-md px-[10px] text-[12px] transition-colors ${active ? "font-medium text-bone" : "text-bone/50 hover:text-bone/80"}`;
 
-function MatchRows({ matches }: { matches: Match[] }) {
+function MatchRows({ matches }: { matches: BoardMatch[] }) {
   return (
     <ul>
       {matches.map((m) => (
@@ -40,16 +40,17 @@ export function HubHome({
   schedule, results, deskLead, deskRest, wireLatest, wireLeaks, wireInterviews, wireFeatures,
   leagues, topTeams, statusLines, live, fetchedAt,
 }: {
-  schedule: Match[]; results: Match[];
+  schedule: BoardMatch[]; results: BoardMatch[];
   deskLead?: Article; deskRest: Article[];
   wireLatest: FeedItem[]; wireLeaks: FeedItem[]; wireInterviews: FeedItem[]; wireFeatures: FeedItem[];
   leagues: { name: string; detail: string; href: string; sourceUrl: string; fetchedAt: string }[];
   topTeams: { name: string; detail: string; sourceUrl: string; fetchedAt: string }[];
-  statusLines: string[]; live: Match[]; fetchedAt: string;
+  statusLines: string[]; live: BoardMatch[]; fetchedAt: string;
 }) {
   const [tab, setTab] = useState<"schedule" | "results">("schedule");
   const shown = (tab === "schedule" ? schedule : results).map((m) => ({
     ...m,
+    source: m.source,
     sourceUrl: m.stream ?? "https://avanteesports.vercel.app/matches",
     fetchedAt,
   }));
