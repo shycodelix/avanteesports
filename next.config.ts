@@ -16,10 +16,9 @@ const nextConfig: NextConfig = {
     // re-encodes the same 3 MB source over and over.
     minimumCacheTTL: 31_536_000,
   },
-  // Engine packages are vendored copies of packages/* in shycodelix/avante
-  // (pinned in engine.lock.json); they ship with this repo so Vercel needs
-  // no second project.
-  transpilePackages: ["@avante/datasource", "@avante/feed", "@avante/esports"],
+  // Engine packages are vendored under vendor/avante/* (pinned in
+  // engine.lock.json) and resolved through the tsconfig path mapping, so
+  // Vercel needs no second project and no extra install step.
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
