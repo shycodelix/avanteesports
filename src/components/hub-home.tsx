@@ -25,6 +25,8 @@ function teamFor(m: BoardMatch, side: "home" | "away") {
 function MatchCardRow({ m }: { m: BoardMatch }) {
   const home = teamFor(m, "home");
   const away = teamFor(m, "away");
+  // Providers send 0 for an unplayed match; only a live/completed match has a score.
+  const played = m.status !== "upcoming";
   return (
     <li>
       <Link
@@ -43,12 +45,12 @@ function MatchCardRow({ m }: { m: BoardMatch }) {
         <span className="flex items-center gap-2 py-0.5">
           <TeamBadge team={home} size="sm" />
           <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-bone">{home.short ?? home.name}</span>
-          <span className="tnum text-[12px] text-bone/60">{m.home.score ?? "–"}</span>
+          <span className="tnum text-[12px] text-bone/60">{played ? (m.home.score ?? "–") : "–"}</span>
         </span>
         <span className="flex items-center gap-2 py-0.5">
           <TeamBadge team={away} size="sm" />
           <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-bone">{away.short ?? away.name}</span>
-          <span className="tnum text-[12px] text-bone/60">{m.away.score ?? "–"}</span>
+          <span className="tnum text-[12px] text-bone/60">{played ? (m.away.score ?? "–") : "–"}</span>
         </span>
       </Link>
     </li>
@@ -160,7 +162,6 @@ function WireLead({ item }: { item: FeedItem }) {
           <span>{formatDate(item.publishedAt)}</span>
           <span>{formatRelAge(item.publishedAt)}</span>
         </p>
-        <CreditLine source={item.source} publishedAt={item.publishedAt} fetchedAt={item.fetchedAt} />
       </div>
     </article>
   );
@@ -369,20 +370,20 @@ export function HubHome({
         <section className="wrap py-8" aria-label="Leagues">
           <Reveal>
             <h2 className={`${label} mb-3 px-1`}>Leagues</h2>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {leagues.slice(0, 9).map((league) => (
-                <li key={league.id}>
+                <li key={league.id} className="min-w-0">
                   <Link
                     href="/leagues"
-                    className="flex min-h-[64px] items-center gap-3 rounded-lg border border-bone/10 bg-ink-2 px-3 py-2.5 transition-colors duration-150 hover:bg-bone/[0.04]"
+                    className="flex min-h-[64px] min-w-0 items-center gap-3 rounded-lg border border-bone/10 bg-ink-2 px-3 py-2.5 transition-colors duration-150 hover:bg-bone/[0.04]"
                   >
                     <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded bg-bone/[0.06] text-[9px] font-bold text-bone/60" aria-hidden>
                       {league.short.slice(0, 3).toUpperCase()}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-medium text-bone">{league.short}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-medium text-bone">{league.name}</span>
                       <span className="block truncate text-[12px] text-bone/45">
-                        {league.stage ?? league.name}
+                        {[league.short, league.stage].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                   </Link>
@@ -419,8 +420,8 @@ export function HubHome({
             <div className="overflow-hidden rounded-xl border border-bone/10 bg-ink-2 md:grid md:grid-cols-2">
               {trending.length > 0 && (
                 <div className="border-b border-bone/10 md:border-b-0 md:border-r">
-                  <h2 className={`${label} flex items-center gap-2 border-b border-bone/10 px-3 py-3`}>
-                    <span aria-hidden>☰</span> Trending Articles
+                  <h2 className={`${label} border-b border-bone/10 px-3 py-3`}>
+                    Trending Articles
                   </h2>
                   <ol>{trending.map(numberRow)}</ol>
                   <Link href="/news" className="flex min-h-[44px] items-center justify-center border-t border-bone/10 text-[12px] text-bone/55 transition-colors hover:text-bone">
