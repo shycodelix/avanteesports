@@ -8,10 +8,12 @@ import { openGraphBase } from "@/lib/site";
 import {
   getArticles,
   getLiveBoard,
+  getTransfers,
   getUpcomingEvents,
 } from "@/lib/content";
 import { getWireNewsCached } from "@/lib/esports/wire";
 import { formatDateRange } from "@/lib/format";
+import { formatRelAge } from "@avante/feed";
 import { eventDayHref } from "@/lib/event-window";
 
 export const metadata: Metadata = {
@@ -24,23 +26,25 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [articles, board, events, wire] = await Promise.all([
+  const [articles, board, events, wire, transferRows] = await Promise.all([
     getArticles(),
     getLiveBoard(),
     getUpcomingEvents(3),
     getWireNewsCached().catch(() => ({ items: [], status: [] })),
+    getTransfers(),
   ]);
 
   const lead = articles.find((a) => a.featured) ?? articles[0];
   const deskRest = articles.filter((a) => a.id !== lead?.id);
   const byCat = (c: string) => wire.items.filter((i) => i.category === c);
 
-  const leagues = board.tournaments.slice(0, 10).map((t) => ({
-    name: t.short || t.name,
-    detail: t.status,
-    href: "/leagues",
-    sourceUrl: "https://avanteesports.vercel.app/leagues",
-    fetchedAt: board.generatedAt,
+  const leagues = board.tournaments.slice(0, 10);
+  const transfers = transferRows.slice(0, 5).map((t) => ({
+    playerHandle: t.playerHandle,
+    relAge: formatRelAge(t.date),
+    fromTeam: t.fromTeam,
+    toTeam: t.toTeam,
+    href: t.sourceUrl ?? "/transfers",
   }));
   const topTeams = board.teamRecords.slice(0, 5).map((r) => ({
     name: r.name,
@@ -55,16 +59,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="wrap pt-14 pb-2">
-        <SectionHeading
-          as="h1"
-          eyebrow="Avante Esports"
-          title="News and data, as it lands"
-          description="Matches, transfers and the wire — every block here shows only when a real source returns real rows, credited at the foot of the block."
-          action={{ href: "/news", label: "All stories" }}
-        />
-      </section>
-
+      <h1 className="sr-only">Avante Esports — news, matches, leagues and transfers</h1>
       <HubHome
         schedule={board.upcoming}
         results={board.results}
@@ -79,6 +74,7 @@ export default async function HomePage() {
         statusLines={statusLines}
         live={board.live}
         fetchedAt={board.generatedAt}
+        transfers={transfers}
       />
 
       {events.length > 0 && (

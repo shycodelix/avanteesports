@@ -19,10 +19,12 @@ import { registerDismissLayer } from "@/lib/dismiss-stack";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useReturnFocus } from "@/lib/use-return-focus";
 
-/** Primary routes, in the order a reader actually uses them. */
+/** Primary routes, in the order the reader reaches for them. Transfers joins
+ *  only when its verified feed is configured (see `transfers` prop). */
 const NAV = [
   { href: "/news", label: "News" },
-  { href: "/matches", label: "Matches & Tournaments" },
+  { href: "/matches", label: "Matches" },
+  { href: "/leagues", label: "Leagues" },
   { href: "/transfers", label: "Transfers" },
   { href: "/stats", label: "Stats" },
 ];
