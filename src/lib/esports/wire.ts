@@ -19,10 +19,11 @@ export interface SourceStatus {
 }
 
 /** Free RSS feeds verified to return real rows (probed 2026-12-12). A feed
-    that stops returning rows drops out through RequireData, not a blank. */
+    that stops returning rows drops out through RequireData, not a blank.
+    Dot Esports removed its public feed (the URL now serves HTML), so it is
+    out until a real feed URL exists — Dexerto alone carries the wire. */
 export const RSS_FEEDS = [
   { source: "Dexerto", url: "https://www.dexerto.com/feed/" },
-  { source: "Dot Esports", url: "https://dotesports.com/feed/" },
 ] as const;
 
 export const cache = createSourceCache();
