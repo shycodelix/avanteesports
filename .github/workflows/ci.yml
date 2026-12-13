@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
 
+# One run per ref: a pull request's number is empty on a push, so keying the
+# group on it would put every push to main in the same group as none of them.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -44,29 +46,35 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # The pin is checked against the published branch itself, not against the
+      # checkout below: a directory carved out at the sha proves only that this
+      # runner could fetch it, and it cannot tell a pin on `master` from one on
+      # a side branch that the next rebase will drop.
       - name: Verify the Engine pin against origin/master
         run: npm run check:engine -- --remote
 
       - name: Test pinned Avante Engine
-        # The Engine's licence scan runs from its own root and walks up, so from
-        # .engine-source it found our node_modules, saw playwright, and failed
-        # its gate for an entry the Engine never declared. Copy it to
-        # $RUNNER_TEMP first, so the scan sees only the Engine's own deps.
-        # One retry, said out loud, as the Engine's own workflow does.
+        # One retry, said out loud, as the Engine's own workflow does: the Engine's
+        # suite has a JS subtest that fails on a runner it passes on locally. A
+        # suite green on the second pass is a flake this log names; red twice is
+        # still red, so nothing is hidden by the retry.
         run: |
-          ENGINE_SOURCE="$RUNNER_TEMP/engine-source"
-          cp -a .engine-source "$ENGINE_SOURCE"
-          if npm test --prefix "$ENGINE_SOURCE"; then
+          if npm test --prefix .engine-source; then
             exit 0
           fi
           echo "::warning::the Engine suite failed once at this pin; retrying"
-          npm test --prefix "$ENGINE_SOURCE"
+          npm test --prefix .engine-source
 
+      # One order locally and in CI: parser tests, contrast tokens, the
+      # environment inventory, lint, route inventory, typecheck, build.
       - name: Verify
         run: npm run verify
 
+      # One h1 per route and a labelled nav per landmark, asserted against the
+      # app verify built, with providers disabled.
       - name: DOM audit
         run: npm run audit:dom
 
+      # Ceilings are the measured build plus ~10%: see docs/js-budgets.md.
       - name: Client JS budget
         run: node scripts/js-budgets.mjs
