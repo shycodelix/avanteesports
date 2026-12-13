@@ -159,6 +159,31 @@ test("a pin behind the tip passes when it is the newest revision whose engine su
   }
 });
 
+test("a pin past the engine's drift limit fails even when its run passed", () => {
+  // The engine's own sync refuses a consumer more than 25 commits behind, so a
+  // green revision 26 back is not an acceptable pin. This fixture is 1 back, so
+  // the limit is checked with the longer ladder built here.
+  const f = fixture(INVENTED);
+  try {
+    const seed = path.join(f.dir, "seed");
+    let head = f.tip;
+    for (let i = 0; i < 26; i += 1) {
+      writeFileSync(path.join(seed, `step-${i}.txt`), `${i}\n`);
+      git(seed, "add", ".");
+      git(seed, "commit", "-qm", `step ${i}`);
+      head = git(seed, "rev-parse", "HEAD");
+    }
+    git(seed, "push", "-q", "origin", "HEAD:master");
+    const result = run(f, ["--remote", "--sha", f.behind], "check-engine-pin.mjs", {
+      AVANTE_ENGINE_RUNS: listing(f, f.behind),
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /refuses a consumer more than 25 commits behind/);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test("a pin behind the tip fails when a newer revision passed instead", () => {
   const f = fixture(INVENTED);
   try {

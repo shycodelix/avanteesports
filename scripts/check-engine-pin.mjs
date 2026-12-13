@@ -174,6 +174,17 @@ if (remoteMode) {
       process.exit(1);
     }
 
+    // The engine's own sync refuses a consumer more than 25 commits behind
+    // ("pinned … is N commits behind … (limit 25)"), so a green revision older
+    // than that is not a pin the engine accepts either. Checked here, where the
+    // distance is already known, so the failure arrives before the engine's
+    // suite does.
+    const DRIFT_LIMIT = 25;
+    if (behind > DRIFT_LIMIT) {
+      console.error(`${distance}; the engine's sync refuses a consumer more than ${DRIFT_LIMIT} commits behind`);
+      process.exit(1);
+    }
+
     let green = null;
     let why = "";
     try {
