@@ -35,12 +35,16 @@ jobs:
         id: engine
         run: echo "revision=$(node -p 'require("./engine.lock.json").revision')" >> "$GITHUB_OUTPUT"
 
+      # Outside $GITHUB_WORKSPACE, not at .engine-source. The Engine's licence
+      # scan runs from its own root and walks up, so inside our tree it found
+      # our node_modules, saw playwright, and failed its gate for an entry the
+      # Engine never declared. In $RUNNER_TEMP it sees only its own deps.
       - name: Checkout pinned Avante Engine
         uses: actions/checkout@v5
         with:
           repository: shycodelix/avante
           ref: ${{ steps.engine.outputs.revision }}
-          path: .engine-source
+          path: ${{ runner.temp }}/engine-source
           persist-credentials: false
 
       - name: Set up Rust
@@ -59,11 +63,11 @@ jobs:
         # suite green on the second pass is a flake this log names; red twice is
         # still red, so nothing is hidden by the retry.
         run: |
-          if npm test --prefix .engine-source; then
+          if npm test --prefix "$RUNNER_TEMP/engine-source"; then
             exit 0
           fi
           echo "::warning::the Engine suite failed once at this pin; retrying"
-          npm test --prefix .engine-source
+          npm test --prefix "$RUNNER_TEMP/engine-source"
 
       # One order locally and in CI: parser tests, contrast tokens, the
       # environment inventory, lint, route inventory, typecheck, build.
