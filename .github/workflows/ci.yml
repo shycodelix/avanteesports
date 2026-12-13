@@ -18,6 +18,8 @@ jobs:
   verify:
     name: Engine, lint, tests, typecheck & build
     runs-on: ubuntu-latest
+    env:
+      ENGINE_SOURCE: ${{ runner.temp }}/engine-source
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -35,17 +37,21 @@ jobs:
         id: engine
         run: echo "revision=$(node -p 'require("./engine.lock.json").revision')" >> "$GITHUB_OUTPUT"
 
-      # Outside $GITHUB_WORKSPACE, not at .engine-source. The Engine's licence
-      # scan runs from its own root and walks up, so inside our tree it found
-      # our node_modules, saw playwright, and failed its gate for an entry the
-      # Engine never declared. In $RUNNER_TEMP it sees only its own deps.
+      # In $RUNNER_TEMP, not .engine-source: the Engine's licence scan walks up
+      # from its own root, so inside our tree it found our node_modules, saw
+      # playwright, and failed its gate for an entry the Engine never declared.
+      # actions/checkout refuses a path outside the workspace, so clone it here.
       - name: Checkout pinned Avante Engine
-        uses: actions/checkout@v5
-        with:
-          repository: shycodelix/avante
-          ref: ${{ steps.engine.outputs.revision }}
-          path: ${{ runner.temp }}/engine-source
-          persist-credentials: false
+        env:
+          REVISION: ${{ steps.engine.outputs.revision }}
+        run: |
+          git init --quiet "$ENGINE_SOURCE"
+          git -C "$ENGINE_SOURCE" remote add origin https://github.com/shycodelix/avante.git
+          if ! git -C "$ENGINE_SOURCE" fetch --depth 1 origin "$REVISION"; then
+            git -C "$ENGINE_SOURCE" fetch origin "$REVISION"
+          fi
+          git -C "$ENGINE_SOURCE" checkout --quiet FETCH_HEAD
+          test "$(git -C "$ENGINE_SOURCE" rev-parse HEAD)" = "$REVISION"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -63,11 +69,11 @@ jobs:
         # suite green on the second pass is a flake this log names; red twice is
         # still red, so nothing is hidden by the retry.
         run: |
-          if npm test --prefix "$RUNNER_TEMP/engine-source"; then
+          if npm test --prefix "$ENGINE_SOURCE"; then
             exit 0
           fi
           echo "::warning::the Engine suite failed once at this pin; retrying"
-          npm test --prefix "$RUNNER_TEMP/engine-source"
+          npm test --prefix "$ENGINE_SOURCE"
 
       # One order locally and in CI: parser tests, contrast tokens, the
       # environment inventory, lint, route inventory, typecheck, build.
