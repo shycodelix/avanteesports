@@ -9,6 +9,7 @@ import { Reveal } from "@/components/reveal";
 import { TeamBadge } from "@/components/team-badge";
 import { formatDate, formatDayMonth, formatKickoff, formatTime } from "@/lib/format";
 import { getTeamOrFallback } from "@/lib/content";
+import { boardRows } from "@/lib/esports/board-rows";
 import type { BoardMatch } from "@/lib/esports/types";
 import type { FeedItem } from "@/lib/esports/wire";
 import type { Article, Tournament } from "@/lib/types";
@@ -230,12 +231,7 @@ export function HubHome({
   transfers: { playerHandle: string; relAge: string; fromTeam: string; toTeam: string; href: string }[];
 }) {
   const [tab, setTab] = useState<"schedule" | "results">("schedule");
-  const shown = (tab === "schedule" ? schedule : results).map((m) => ({
-    ...m,
-    source: m.source,
-    sourceUrl: m.stream ?? "https://avanteesports.vercel.app/matches",
-    fetchedAt,
-  }));
+  const shown = boardRows(tab === "schedule" ? schedule : results, fetchedAt);
   const anyExternal = schedule.length || results.length || wireLatest.length || live.length;
   const trending = wireLatest.slice(0, 5);
   const recent = wireLatest.slice(0, 10);

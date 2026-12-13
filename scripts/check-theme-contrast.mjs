@@ -125,8 +125,8 @@ const colorwayIds = [
 ];
 assert.deepEqual(
   [...colorwayIds].sort(),
-  ["carbon-lime", "core", "sunset-mint", "volt-cobalt"],
-  "the four colourway capsules are declared",
+  ["carbon-lime", "core", "mono", "sunset-mint", "volt-cobalt"],
+  "the five colourway capsules are declared",
 );
 
 for (const id of colorwayIds) {
