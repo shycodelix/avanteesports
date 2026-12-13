@@ -145,7 +145,17 @@ if (remoteMode) {
     branchHead = git(checkout, "rev-parse", "origin/master").trim();
     behind = Number(git(checkout, "rev-list", "--count", `${revision}..origin/master`).trim());
   } finally {
-    if (temporary) rmSync(checkout, { recursive: true, force: true });
+    if (temporary) {
+      // A git process can still be writing `.git` when the check is done, and
+      // rmSync then throws ENOTEMPTY — which failed this gate with a message
+      // about a temp directory rather than about a pin. The verdict is already
+      // decided at this point; a directory that will not go is not a finding.
+      try {
+        rmSync(checkout, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch {
+        // Left for the runner's own cleanup.
+      }
+    }
   }
 
   // Ancestry is not enough: a pin sixty commits behind `master` is still an
