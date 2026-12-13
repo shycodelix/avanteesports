@@ -168,7 +168,8 @@ if (remoteMode) {
       `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of ` +
       `origin/master (${branchHead}) of ${lock.repository}`;
 
-    if (!process.env.AVANTE_ENGINE_RUNS) {
+    // A fixture remote has no runs to consult; anything else asks the API.
+    if (process.env.AVANTE_ENGINE_URL && !process.env.AVANTE_ENGINE_RUNS) {
       console.error(distance);
       process.exit(1);
     }
