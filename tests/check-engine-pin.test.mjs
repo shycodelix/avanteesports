@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = path.join(root, "scripts", "check-engine-pin.mjs");
 const PIN = path.join(root, "scripts", "pin-engine.mjs");
+const REVISION = path.join(root, "scripts", "engine-revision.mjs");
 
 const INVENTED = "d92a46a3ef7ee4b4b7a4bc7b4b4b4c9d5f4a2b1c";
 
@@ -73,6 +74,9 @@ function fixture(revision, { master = true } = {}) {
   mkdirSync(path.join(consumer, "scripts"), { recursive: true });
   copyFileSync(SCRIPT, path.join(consumer, "scripts", "check-engine-pin.mjs"));
   copyFileSync(PIN, path.join(consumer, "scripts", "pin-engine.mjs"));
+  // The checker asks the engine's run list which revision is green; that module
+  // is copied too, so the fixture has the same imports the real checkout does.
+  copyFileSync(REVISION, path.join(consumer, "scripts", "engine-revision.mjs"));
   writeFileSync(path.join(consumer, "package.json"), '{"name":"pin-fixture"}\n');
   writeFileSync(
     path.join(consumer, "engine.lock.json"),
@@ -91,12 +95,31 @@ function fixture(revision, { master = true } = {}) {
   };
 }
 
-function run(f, args, script = "check-engine-pin.mjs") {
+function run(f, args, script = "check-engine-pin.mjs", extra = {}) {
   return spawnSync(process.execPath, [path.join("scripts", script), ...args], {
     cwd: f.consumer,
     encoding: "utf8",
-    env: { ...process.env, AVANTE_ENGINE_URL: f.url },
+    env: { ...process.env, AVANTE_ENGINE_URL: f.url, ...extra },
   });
+}
+
+/**
+ * A workflow listing as the engine's API answers with it, written to a file the
+ * checker reads instead of the network. `green` is the sha of the run that
+ * passed; a run on a side branch is included to prove `chooseRun` filters it.
+ */
+function listing(f, green) {
+  const file = path.join(f.dir, "runs.json");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      workflow_runs: [
+        { head_branch: "master", status: "completed", conclusion: "success", head_sha: green, run_number: 342 },
+        { head_branch: "side", status: "completed", conclusion: "success", head_sha: f.onSide, run_number: 343 },
+      ],
+    }),
+  );
+  return file;
 }
 
 test("the tip of master passes --remote", () => {
@@ -117,6 +140,56 @@ test("a revision behind the tip of master fails, and names the distance", () => 
     assert.equal(result.status, 1, "a pin behind the tip must not pass");
     assert.match(result.stderr, /is 1 commit behind the tip of origin\/master/);
     assert.match(result.stderr, new RegExp(f.tip), "the message has to name the tip");
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a pin behind the tip passes when it is the newest revision whose engine suite passed", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = run(f, ["--remote", "--sha", f.behind], "check-engine-pin.mjs", {
+      AVANTE_ENGINE_RUNS: listing(f, f.behind),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /is 1 commit behind the tip of origin\/master/);
+    assert.match(result.stdout, /newest revision whose `Avante Engine` run passed, \[#342\]/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a pin behind the tip fails when a newer revision passed instead", () => {
+  const f = fixture(INVENTED);
+  try {
+    // The green run is at the tip, so a pin one commit back is still a lie.
+    const result = run(f, ["--remote", "--sha", f.behind], "check-engine-pin.mjs", {
+      AVANTE_ENGINE_RUNS: listing(f, f.tip),
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /is 1 commit behind the tip of origin\/master/);
+    assert.match(result.stderr, /not the newest revision whose `Avante Engine` run passed/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a side-branch run does not make a behind pin green", () => {
+  const f = fixture(INVENTED);
+  try {
+    // Only the side-branch run exists, so there is no green revision to match.
+    const file = path.join(f.dir, "runs.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        workflow_runs: [
+          { head_branch: "side", status: "completed", conclusion: "success", head_sha: f.behind, run_number: 7 },
+        ],
+      }),
+    );
+    const result = run(f, ["--remote", "--sha", f.behind], "check-engine-pin.mjs", { AVANTE_ENGINE_RUNS: file });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /none found/);
   } finally {
     f.cleanup();
   }
