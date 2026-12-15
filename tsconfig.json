@@ -26,6 +26,15 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@avante/datasource": [
+        "./vendor/avante/datasource/index.js"
+      ],
+      "@avante/feed": [
+        "./vendor/avante/feed/index.js"
+      ],
+      "@avante/esports": [
+        "./vendor/avante/esports/index.js"
       ]
     }
   },

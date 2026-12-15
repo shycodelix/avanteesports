@@ -1,0 +1,82 @@
+# Reference measurements — Sheep Esports
+
+Measured in a real browser (desktop 1280×800 for the index, phone 393×852 for
+/matches and article pages) on 2026-12-12. Every value below names its source
+URL. These are layout measurements only: no copy, code, logo or photography was
+taken from the reference.
+
+## Index block order (`/en/all`)
+
+1. Header: Games selector, News / Matches / Leagues / Transfers / Tierlists,
+   search (⌘K), Sign in. Source: https://www.sheepesports.com/en/all
+2. **Matches** — Schedule / Results toggle, then compact match rows
+   (`16 Jan · 12:00 am`, `BO3`, league code, `VIT – GX –`).
+3. **Latest News** — one lead card (image left, headline right).
+4. **Recent transfers** — compact rows: player, relative age (`3d`), `to` team.
+5. **Leagues** — label row of league + split pills (`LEC Summer`, `LCK Playoffs`…).
+6. **Top performance** — one player line: rating number, name, K/D/A, opponent.
+7. **Trending Articles** — numbered list 1–5 with view counts (`14.4K`) and age.
+8. **Recent Articles** — title rows with relative age (`14m`, `7h`).
+9. **Leaks** rail — lead card + compact cards, tags under each title.
+10. **Featured articles** rail.
+11. **Interviews** rail.
+12. **Explore all articles** grid.
+13. Footer: Explore / Games / Company / Account / Legal columns.
+
+## Type and spacing (measured, `getComputedStyle` on the live page)
+
+- Body: Geist, 16px / 24px, near-white on near-black. Source: /en/all
+- Block headings (`h3`): Geist 12px, weight 400, muted (`oklab(0.91 / 0.3)`),
+  sentence case ("Recent transfers", "Top performance"). Source: /en/all
+- Lead headline: Bebas Neue ~31px, weight 500, uppercase feel via condensed
+  face. Rail lead headlines: Bebas Neue 36px / 37.8px. Source: /en/all
+- Card titles in rails: Geist 13px, weight 500, line-height 17.9px.
+- Toggle buttons: 12px, padding `0 10px`, height 26px, radius 6px; active is
+  weight 500 + near-white, inactive weight 400 + grey. Source: /en/all
+- Timestamps: relative, compact — `14m`, `24m`, `59m`, `7h`, `9h`, `3d`, `1w`.
+  Match rows use absolute `16 Jan · 12:00 am`. Dates in rails: `DD.MM.YYYY`.
+- Team codes: 2–4 letters (`VIT`, `GX`, `MKOI`, `SHFT`, `G2`, `TH`).
+- Tags: small uppercase chips/words under titles (game, league, team, category
+  such as LEAK / INTERVIEW), plus view counts (`6.5K`, `24.8K`) on trending.
+- Cards: square corners (radius 0), no visible border weight beyond hairlines.
+
+## Subpages measured
+
+- `/en/all/matches` (phone 393px): Live filter button, league filter, spoiler
+  toggle, horizontal date strip (day number + weekday, selected day filled),
+  matches grouped under day headings ("Saturday 16 January"), league label per
+  group, rows show `FT` or start time, teams with codes and score `1 - 2`.
+- `/en/all/articles`: search field, sort ("Newest first"), tabs Latest /
+  Trending / Featured / Interviews / Leaks / Tier lists / Guides, filter
+  buttons Event / Team / Player / Author / Tag; lead story card then list.
+- `/en/all/leagues`: "All leagues" list, one row per league with Follow button;
+  below, latest articles mentioning leagues.
+- `/en/all/transfers`: year + league switcher, per-team roster-diff cards
+  (role, old player → new player). Our version uses a dated feed instead —
+  we have no verified roster-diff source, so this block hides without one.
+- `/en/all/tierlists`: interactive maker (S–D tiers, drag cards). Not rebuilt:
+  no real team pool source is guaranteed; a maker over empty data would be a
+  placeholder. Listed under go-next.
+- One match page (`/en/all/matches/<league…>`) and one article page were
+  opened: the article page shows tags row, byline + `DD.MM.YY - HH:MM`,
+  read time, trending rank chip, body, related rail. The match-page URL hit a
+  Cloudflare human check in the measuring browser and was not retried, per
+  policy; match-page structure was inferred from the matches list rows
+  (scoreboard + league context) instead. Source:
+  https://www.sheepesports.com/en/articles/g2-mikyx-i-expect-us-to-win-everything-in-europe/en
+
+## Motion
+
+No scroll-driven reveals observed on the index; interaction is the
+Schedule/Results tab switch, filter chips (active = filled/pressed state),
+card hover (title underline/brighten), and horizontal scroll on the league
+label row. Our tokens already carry the easing:
+`--motion-enter-ease: cubic-bezier(0.16, 1, 0.3, 1)`, 260ms grid enter with
+40ms stagger (globals.css). We reuse those, nothing new.
+
+## What we take, in our brand
+
+Same block order and rhythm (12px block labels, compact rows, relative
+timestamps `14m/3d/1w`, 2–4 letter codes, tab toggle at 26px/radius 6px),
+rendered in Avante black (`#0a0c0d`) / bone (`#f1ede3`) with our display face.
+Every block goes through `RequireData`: no real rows, no block.

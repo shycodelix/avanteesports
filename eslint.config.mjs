@@ -57,6 +57,11 @@ const config = [
       "next-env.d.ts",
       "src/lib/og-assets.ts",
       "src/lib/og-fallback.ts",
+      // The embedded engine copy under `packages/avante-embedded/` is vendored
+      // verbatim and held to its digest manifest, so it cannot be edited here.
+      // It names its WebAssembly instance `module`, which is the engine's
+      // convention and trips a rule meant for app code.
+      "packages/avante-embedded/**",
     ],
   },
 ];

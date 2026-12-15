@@ -44,6 +44,24 @@ export function chooseRun(listing, branch = BRANCH) {
   );
 }
 
+/**
+ * The newest revision whose `Avante Engine` workflow passed on `master`, or null.
+ *
+ * `AVANTE_ENGINE_RUNS` names a JSON file holding a workflow listing, so the
+ * pin checker can be tested against a listing instead of the network; without
+ * it the public API answers.
+ */
+export async function newestGreen(token = "") {
+  const local = (process.env.AVANTE_ENGINE_RUNS || "").trim();
+  const listing = local
+    ? JSON.parse((await import("node:fs")).readFileSync(local, "utf8"))
+    : await request(
+        `/repos/${ENGINE}/actions/workflows/${WORKFLOW}/runs?branch=${BRANCH}&status=success&per_page=10`,
+        token,
+      );
+  return chooseRun(listing);
+}
+
 async function request(path, token) {
   const response = await fetch(`${API}${path}`, {
     headers: {
@@ -65,11 +83,7 @@ if (isMain) {
   const token = (process.env.GITHUB_TOKEN || "").trim();
   const json = process.argv.includes("--json");
 
-  const listing = await request(
-    `/repos/${ENGINE}/actions/workflows/${WORKFLOW}/runs?branch=${BRANCH}&status=success&per_page=10`,
-    token,
-  );
-  const run = chooseRun(listing);
+  const run = await newestGreen(token);
 
   if (!run) {
     console.error(`No successful ${WORKFLOW} run on ${BRANCH} of ${ENGINE}; nothing to pin.`);

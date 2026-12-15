@@ -29,6 +29,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { newestGreen } from "./engine-revision.mjs";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lock = JSON.parse(await readFile(path.join(root, "engine.lock.json"), "utf8"));
 
@@ -143,25 +145,81 @@ if (remoteMode) {
     branchHead = git(checkout, "rev-parse", "origin/master").trim();
     behind = Number(git(checkout, "rev-list", "--count", `${revision}..origin/master`).trim());
   } finally {
-    if (temporary) rmSync(checkout, { recursive: true, force: true });
+    if (temporary) {
+      // A git process can still be writing `.git` when the check is done, and
+      // rmSync then throws ENOTEMPTY — which failed this gate with a message
+      // about a temp directory rather than about a pin. The verdict is already
+      // decided at this point; a directory that will not go is not a finding.
+      try {
+        rmSync(checkout, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch {
+        // Left for the runner's own cleanup.
+      }
+    }
   }
 
-  // Ancestry is not enough. A pin sixty commits behind `master` is still an
-  // ancestor, so it passed the check above while claiming to be the engine this
-  // site builds against. The claim is only true at the tip, and the distance is
-  // what names the fix, so a stale pin fails here and says how stale it is.
+  // Ancestry is not enough: a pin sixty commits behind `master` is still an
+  // ancestor, so it would pass above while claiming to be the engine this site
+  // builds against. The distance is what names the fix, so it is always printed.
+  //
+  // The tip is not the only honest revision either. A pin says the engine this
+  // site builds against passes its own suite, and the tip can be red — on
+  // 13 Dec 2026 the tip 71e03fcc failed the engine's `Test` job while ff75345,
+  // 18 commits back, was green. Demanding the tip then made the two claims
+  // contradict, and the daily pin run failed every day: it resolved the newest
+  // green revision, and this check refused it. So a pin behind the tip is
+  // accepted only when it is that newest green revision — the same answer
+  // `engine-revision.mjs` gives the pin workflow, so the two cannot disagree.
+  //
+  // A fixture remote (`AVANTE_ENGINE_URL`) has no runs to consult, so there the
+  // older rule stands: behind the tip is behind.
   if (branchHead !== revision) {
-    console.error(
+    const distance =
       `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of ` +
-        `origin/master (${branchHead}) of ${lock.repository}`,
-    );
-    process.exit(1);
-  }
+      `origin/master (${branchHead}) of ${lock.repository}`;
 
-  console.log(
-    `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
-      `(at the head of origin/master of ${lock.repository})`,
-  );
+    // A fixture remote has no runs to consult; anything else asks the API.
+    if (process.env.AVANTE_ENGINE_URL && !process.env.AVANTE_ENGINE_RUNS) {
+      console.error(distance);
+      process.exit(1);
+    }
+
+    // The engine's own sync refuses a consumer more than 25 commits behind
+    // ("pinned … is N commits behind … (limit 25)"), so a green revision older
+    // than that is not a pin the engine accepts either. Checked here, where the
+    // distance is already known, so the failure arrives before the engine's
+    // suite does.
+    const DRIFT_LIMIT = 25;
+    if (behind > DRIFT_LIMIT) {
+      console.error(`${distance}; the engine's sync refuses a consumer more than ${DRIFT_LIMIT} commits behind`);
+      process.exit(1);
+    }
+
+    let green = null;
+    let why = "";
+    try {
+      green = await newestGreen((process.env.GITHUB_TOKEN || "").trim());
+    } catch (error) {
+      why = `; the engine's run list could not be read (${String(error.message).split("\n")[0]})`;
+    }
+    if (!green || green.head_sha !== revision) {
+      console.error(
+        `${distance}, and it is not the newest revision whose \`Avante Engine\` run passed ` +
+          `(${green ? green.head_sha : "none found"})${why}`,
+      );
+      process.exit(1);
+    }
+    console.log(
+      `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
+        `(${distance}; it is the newest revision whose \`Avante Engine\` run passed, ` +
+        `[#${green.run_number}])`,
+    );
+  } else {
+    console.log(
+      `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
+        `(at the head of origin/master of ${lock.repository})`,
+    );
+  }
 } else if (source) {
   const checkout = path.resolve(root, source);
   let head;

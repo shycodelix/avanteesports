@@ -64,7 +64,7 @@ export function SocialLinks({
               rel="noreferrer"
               aria-label={`${link.label} — ${link.handle}`}
               title={`${link.label} ${link.handle}`}
-              className="flex h-8 w-8 items-center justify-center border border-transparent text-bone/45 transition-colors hover:border-bone/15 hover:text-bone"
+              className="flex h-11 w-11 items-center justify-center border border-transparent text-bone/45 transition-colors hover:border-bone/15 hover:text-bone"
             >
               <Icon id={link.id} />
             </a>

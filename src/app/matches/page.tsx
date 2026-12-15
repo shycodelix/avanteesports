@@ -6,6 +6,7 @@ import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 import { DataFreshness } from "@/components/data-freshness";
 import { FilterBar } from "@/components/filter-bar";
+import { LiveStats } from "@/components/live-stats";
 import { MatchCard } from "@/components/match-card";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -194,6 +195,9 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
       />
 
       <div className="wrap py-12 md:py-16">
+        {/* Every figure here is a count of provider rows, or the block says why not. */}
+        <LiveStats board={board} className="mb-12" />
+
         {matches.length === 0 && <EmptyState />}
 
         {live.length > 0 && (
