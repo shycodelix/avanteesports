@@ -7,6 +7,8 @@ export interface ImageDimensions {
 // dimensions with the asset registry lets next/image serve responsive variants
 // without changing the poster's complete, uncropped composition.
 const LOCAL_IMAGE_DIMENSIONS: Record<string, ImageDimensions> = {
+  "/images/ugreen-pop-mart-hacipupu.jpg": { width: 1500, height: 1700 },
+  "/images/falcons-academy-mct-sea-knockouts.jpg": { width: 1500, height: 1700 },
   "/images/vct-2027-riot-confirms-new-partner.jpg": { width: 1500, height: 1700 },
   "/images/worlds-2026-road-to-the-summoners-cup.jpg": { width: 1500, height: 1700 },
   "/images/sibol-mlbb-asian-games.png": { width: 1500, height: 1700 },
