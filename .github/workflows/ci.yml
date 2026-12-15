@@ -42,6 +42,10 @@ jobs:
           ref: ${{ steps.engine.outputs.revision }}
           path: .engine-source
           persist-credentials: false
+          # The Engine's pin-guard tests resolve a commit that is not at the tip,
+          # so they need the history, not one commit. With `fetch-depth: 1` two
+          # of them fail on the runner and pass on a developer's clone.
+          fetch-depth: 0
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -54,16 +58,7 @@ jobs:
         run: npm run check:engine -- --remote
 
       - name: Test pinned Avante Engine
-        # One retry, said out loud, as the Engine's own workflow does: the Engine's
-        # suite has a JS subtest that fails on a runner it passes on locally. A
-        # suite green on the second pass is a flake this log names; red twice is
-        # still red, so nothing is hidden by the retry.
-        run: |
-          if npm test --prefix .engine-source; then
-            exit 0
-          fi
-          echo "::warning::the Engine suite failed once at this pin; retrying"
-          npm test --prefix .engine-source
+        run: npm test --prefix .engine-source
 
       # One order locally and in CI: parser tests, contrast tokens, the
       # environment inventory, lint, route inventory, typecheck, build.
