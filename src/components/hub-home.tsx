@@ -321,27 +321,32 @@ export function HubHome({
                 VIEW ALL <span aria-hidden>→</span>
               </Link>
             </div>
-            <article className="group relative overflow-hidden rounded-xl border border-bone/10">
-              {deskLead.image ? (
-                <Pubmat
-                  src={deskLead.image}
-                  alt={deskLead.imageAlt ?? ""}
-                  ratio="16/10"
-                  sizes="(min-width: 1024px) 60vw, 100vw"
-                  frameClassName="border-0 transition-transform duration-500 group-hover:scale-[1.02]"
-                />
-              ) : (
-                <div className="flex aspect-[16/10] items-end bg-ink-3 p-6">
-                  <span className="text-[11px] uppercase tracking-[0.08em] text-bone/40">{deskLead.category}</span>
-                </div>
-              )}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 md:p-6">
-                <h3 className="line-clamp-2 font-display text-[24px] font-medium uppercase leading-none tracking-[0.024em] text-white md:text-[30px]">
-                  <Link href={`/news/${deskLead.slug}`} className="pointer-events-auto">
+            <article className="group grid overflow-hidden rounded-xl border border-bone/10 bg-ink-2 md:grid-cols-[380px_1fr]">
+              <Link href={`/news/${deskLead.slug}`} className="relative block overflow-hidden bg-ink-3">
+                {deskLead.image ? (
+                  <Pubmat
+                    src={deskLead.image}
+                    alt={deskLead.imageAlt ?? ""}
+                    ratio="15/17"
+                    sizes="(min-width: 768px) 380px, 100vw"
+                    frameClassName="border-0 transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
+                ) : (
+                  <div className="flex aspect-[15/17] items-end bg-ink-3 p-6">
+                    <span className="text-[11px] uppercase tracking-[0.08em] text-bone/40">{deskLead.category}</span>
+                  </div>
+                )}
+              </Link>
+              <div className="flex min-w-0 flex-col justify-center gap-3 p-5 md:p-8">
+                <h3 className="font-display text-[24px] font-medium uppercase leading-[1.05] tracking-[0.024em] text-bone md:text-[32px]">
+                  <Link href={`/news/${deskLead.slug}`} className="transition-colors duration-150 group-hover:text-bone/80">
                     {deskLead.title}
                   </Link>
                 </h3>
-                <p className="mt-2 text-[11px] text-white/60">
+                {deskLead.dek && (
+                  <p className="line-clamp-3 max-w-xl text-[13px] leading-[1.625] text-bone/55">{deskLead.dek}</p>
+                )}
+                <p className="text-[11px] text-bone/40 tnum">
                   {deskLead.author.name} · {formatRelAge(deskLead.publishedAt)}
                 </p>
               </div>

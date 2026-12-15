@@ -13,9 +13,11 @@ import { imageDimensions } from "@/lib/image-dimensions";
  * - `natural` lets the file set its own height. Nothing is cut, nothing is
  *   letterboxed; used for the article hero where the pubmat is the content.
  * - a named ratio keeps a fixed frame for card grids, and `object-contain`
- *   letterboxes a portrait pubmat inside it rather than trimming it.
+ *   letterboxes a portrait pubmat inside it rather than trimming it. `15/17`
+ *   is the native ratio of the editorial pubmats, so a card frame sits flush
+ *   around the poster with no bands.
  */
-export type PubmatRatio = "16/9" | "16/10" | "4/3" | "1/1" | "4/5" | "9/16" | "natural";
+export type PubmatRatio = "16/9" | "16/10" | "4/3" | "1/1" | "4/5" | "15/17" | "9/16" | "natural";
 
 const RATIO_CLASS: Record<Exclude<PubmatRatio, "natural">, string> = {
   "16/9": "aspect-[16/9]",
@@ -23,6 +25,7 @@ const RATIO_CLASS: Record<Exclude<PubmatRatio, "natural">, string> = {
   "4/3": "aspect-[4/3]",
   "1/1": "aspect-square",
   "4/5": "aspect-[4/5]",
+  "15/17": "aspect-[15/17]",
   "9/16": "aspect-[9/16]",
 };
 

@@ -82,12 +82,12 @@ export function ArticleCard({
             <Pubmat
               src={article.image}
               alt={article.imageAlt ?? ""}
-              ratio="4/5"
+              ratio="15/17"
               sizes="(min-width: 768px) 46vw, 100vw"
               frameClassName="border-0"
             />
           ) : (
-            <div className="relative flex aspect-[4/3] flex-col justify-between overflow-hidden bg-ink-3 p-6 md:aspect-[16/11] md:p-8">
+            <div className="relative flex aspect-[15/17] flex-col justify-between overflow-hidden bg-ink-3 p-6">
               <div className="grid-lines pointer-events-none absolute inset-0 opacity-50" aria-hidden />
               <span className="relative flex items-center gap-2 text-[11px] text-cobalt">
                 <span className="h-1.5 w-1.5 bg-cobalt" aria-hidden />
@@ -130,7 +130,7 @@ export function ArticleCard({
           <Pubmat
             src={article.image}
             alt={article.imageAlt ?? ""}
-            ratio="16/10"
+            ratio="15/17"
             sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw"
             // A card grid is below the fold by construction; the lead variant
             // keeps "auto" as the page's LCP candidate.
@@ -138,7 +138,7 @@ export function ArticleCard({
             frameClassName="border-0"
           />
         ) : (
-          <div className="relative flex aspect-[16/10] flex-col justify-end overflow-hidden bg-ink-3 p-4">
+          <div className="relative flex aspect-[15/17] flex-col justify-end overflow-hidden bg-ink-3 p-4">
             <div className="grid-lines pointer-events-none absolute inset-0 opacity-50" aria-hidden />
             <span className="relative text-[11px] text-cobalt">
               {CATEGORY_LABEL[article.category]}

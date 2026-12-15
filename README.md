@@ -168,9 +168,9 @@ image frame used by the newsroom:
 
 * `ratio="natural"` (article hero) renders the file at its own aspect — nothing
   cut, nothing letterboxed.
-* a named ratio (`16/10` cards, `4/5` lead) keeps the grid tidy and uses
-  `object-contain`, so a portrait pubmat is letterboxed inside the frame rather
-  than trimmed.
+* a named ratio (`15/17` cards and lead — the editorial pubmats' native shape)
+  keeps the grid tidy and uses `object-contain`, so the poster sits flush in the
+  frame without letterboxing bands.
 
 Remote CMS images are passed through `unoptimized` because their origin is the
 editor's CDN, not this build.
