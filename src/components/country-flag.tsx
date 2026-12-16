@@ -33,6 +33,8 @@ export function CountryFlag({
     <img
       src={`https://flagcdn.com/w40/${code}.png`}
       srcSet={`https://flagcdn.com/w80/${code}.png 2x`}
+      width={22}
+      height={12}
       alt={name ? `${name} flag` : ""}
       loading="lazy"
       onError={() => setFailed(true)}
