@@ -48,3 +48,13 @@ test("calendar presets include events that overlap the window, not only those en
   assert.equal(overlapsEventWindow("2026-12-11", "2026-12-17", now, "month"), false);
   assert.equal(overlapsEventWindow("2026-12-11", "2027-02-01", now, "month"), true);
 });
+
+test("event searches ignore accents and match terms across the event name and place",async()=>{
+  const {eventSearchTerms, matchesEventSearch}=await import("../src/lib/event-search.ts");
+  const krakow={name:"IEM Kraków 2027",city:"Kraków",country:"Poland",venue:"TAURON Arena",blurb:"Arena finals."};
+  assert.deepEqual(eventSearchTerms("  KRAKOW   Tauron "),["krakow","tauron"]);
+  assert.equal(matchesEventSearch(krakow,eventSearchTerms("TAURON krakow Poland")),true);
+  assert.equal(matchesEventSearch(krakow,eventSearchTerms("kraków berlin")),false);
+  assert.equal(matchesEventSearch(krakow,eventSearchTerms("  ")),true);
+  assert.ok(eventSearchTerms("z".repeat(2000))[0].length<=120);
+});

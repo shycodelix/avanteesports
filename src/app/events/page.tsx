@@ -5,6 +5,7 @@ import { allowedValue, canonicalPath, openGraphBase, twitterBase } from "@/lib/s
 import { breadcrumbJsonLd, eventsJsonLd } from "@/lib/structured-data";
 import { EVENT_WINDOWS, allowedDay, overlapsEventWindow, spansDay } from "@/lib/event-window";
 import { formatWeekday } from "@/lib/format";
+import { eventSearchTerms, eventSearchValue, matchesEventSearch } from "@/lib/event-search";
 
 import { EventList } from "@/components/event-list";
 import { FilterBar } from "@/components/filter-bar";
@@ -59,22 +60,15 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
   const day = allowedDay(params.day);
   // The calendar's own names, venues and cities are what a reader searches; an
   // empty query is simply the unfiltered view.
-  const q = params.q ?? "";
-  const needle = q.trim().toLowerCase();
+  const q = eventSearchValue(params.q);
+  const terms = eventSearchTerms(q);
 
   const [calendar, titles] = await Promise.all([
     getEvents({ format, titleId }),
     Promise.resolve(getTitles()),
   ]);
   const events = calendar.filter((event) => {
-    if (
-      needle &&
-      !`${event.name} ${event.venue} ${event.city} ${event.country} ${event.blurb}`
-        .toLowerCase()
-        .includes(needle)
-    ) {
-      return false;
-    }
+    if (!matchesEventSearch(event, terms)) return false;
     return day
       ? spansDay(event.startDate, event.endDate, day)
       : overlapsEventWindow(event.startDate, event.endDate, referenceIso, when);
@@ -150,7 +144,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           },
         ]}
         extraFilters={[{ key: "day", label: "Day" }]}
-        current={{ day, format: params.format, title: params.title, when: params.when, q: params.q }}
+        current={{ day, format: params.format, title: params.title, when: params.when, q }}
         searchPlaceholder="Search events"
         resultLabel={
           q
@@ -196,7 +190,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
               {day
                 ? "No Avante date covers it. The rest of the calendar is one click away."
                 : when === "all"
-                  ? "No date matches this format and title yet. The whole calendar is still there."
+                  ? "No event matches these filters. Try fewer search terms or clear the filters."
                   : "No Avante date falls inside this window. The whole calendar is one click away."}
             </p>
             <Link

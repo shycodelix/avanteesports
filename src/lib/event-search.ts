@@ -1,0 +1,24 @@
+type SearchableEvent = {
+  name: string;
+  venue: string;
+  city: string;
+  country: string;
+  blurb: string;
+};
+
+const normalize = (value: string) =>
+  value.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase();
+
+export function eventSearchValue(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, 120) : "";
+}
+
+export function eventSearchTerms(query: string): string[] {
+  return normalize(eventSearchValue(query)).split(/\s+/).filter(Boolean);
+}
+
+export function matchesEventSearch(event: SearchableEvent, terms: string[]): boolean {
+  if (!terms.length) return true;
+  const text = normalize([event.name, event.venue, event.city, event.country, event.blurb].join(" "));
+  return terms.every((term) => text.includes(term));
+}
