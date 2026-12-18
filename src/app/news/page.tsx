@@ -13,13 +13,14 @@ import {
   getBreakingArticles,
   getTitles,
 } from "@/lib/content";
+import { matchesNewsSourcing, parseNewsSourcing } from "@/lib/news-sourcing";
 import { formatKickoff } from "@/lib/format";
 import type { ArticleCategory, TitleId } from "@/lib/types";
 
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; title?: string; sort?: string }>;
+  searchParams: Promise<{ category?: string; title?: string; sort?: string; sourcing?: string | string[] }>;
 }): Promise<Metadata> {
   const params = await searchParams;
   const canonical = canonicalPath("/news", {
@@ -30,6 +31,7 @@ export async function generateMetadata({
     title: allowedValue(params.title, getTitles().map((title) => title.id)),
     // Newest is the default ordering, so only the alternate one earns a URL.
     sort: allowedValue(params.sort, ["trending"] as const),
+    sourcing: parseNewsSourcing(params.sourcing),
   });
 
   const card = { url: "/news/opengraph-image", alt: "The Avante newsroom" };
@@ -52,6 +54,7 @@ interface NewsPageProps {
     title?: string;
     sort?: string;
     q?: string;
+    sourcing?: string | string[];
   }>;
 }
 
@@ -62,19 +65,23 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
   const sort = params.sort === "trending" ? "trending" : "newest";
   const q = params.q ?? "";
 
-  const [articles, titles, breaking] = await Promise.all([
+  const sourcing = parseNewsSourcing(params.sourcing);
+  const [allArticles, titles, breaking] = await Promise.all([
     getArticles({ category, titleId, sort, q }),
     Promise.resolve(getTitles()),
     getBreakingArticles(5),
   ]);
 
+  const articles = allArticles.filter((article) => matchesNewsSourcing(article, sourcing));
   const [lead, ...rest] = articles;
+  const visibleBreaking = sourcing ? breaking.filter((entry) => articles.some(({slug}) => slug === entry.slug)) : breaking;
 
   const current = {
     category: params.category,
     title: params.title,
     sort: sort === "trending" ? "trending" : undefined,
     q: q || undefined,
+    sourcing,
   };
 
   return (
@@ -101,6 +108,13 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
       <FilterBar
         basePath="/news"
         groups={[
+          {
+            key:"sourcing",label:"Sourcing",options:[
+              {value:"all",label:"All stories"},
+              {value:"confirmed",label:"Confirmed"},
+              {value:"reported",label:"Reported / unconfirmed"},
+            ],
+          },
           { key: "category", label: "Section", options: getArticleCategories() },
           {
             key: "title",
@@ -133,8 +147,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
           <div className="border border-bone/15 bg-ink-2 p-8 md:p-12">
             <h2 className="display-lg">No stories match that filter.</h2>
             <p className="mt-3 max-w-md text-sm text-bone/55">
-              Nothing has been filed under this combination yet. Clear the
-              search or pick another title.
+              {sourcing==="confirmed"?"No matching stories are marked confirmed.":sourcing==="reported"?"No matching stories are marked as reports or rumours.":"Nothing has been filed under this combination yet."} Clear a filter to broaden the view.
             </p>
             <Link
               href="/news"
@@ -161,7 +174,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
               </div>
 
               <div className="lg:col-span-4">
-                <BreakingRail articles={breaking} label="Breaking & latest" />
+                {visibleBreaking.length>0 && <BreakingRail articles={visibleBreaking} label="Breaking & latest" />}
               </div>
             </div>
 
