@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test tests/web-extractors.test.mjs && node --test tests/chiro-provider.test.mjs && node --test tests/require-data.test.mjs && node --test tests/r013-images.test.mjs && node --test tests/event-window.test.mjs",
+    "test": "node --test tests/web-extractors.test.mjs && node --test tests/chiro-provider.test.mjs && node --test tests/require-data.test.mjs && node --test tests/r013-images.test.mjs && node --test tests/event-window.test.mjs && node --test tests/news-sourcing.test.mjs",
     "check:datasources": "node scripts/check-datasources.mjs",
     "test:pins": "node --test tests/check-engine-pin.test.mjs tests/engine-revision.test.mjs tests/engine-pin.test.mjs",
     "typecheck": "tsc --noEmit",
