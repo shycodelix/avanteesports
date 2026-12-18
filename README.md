@@ -480,9 +480,13 @@ stack, HTTPS and hardening notes for running your own install — see
 
 * **Mapping** (`lib/wordpress/normalize.ts`) — rendered HTML becomes
   `ArticleBlock[]` (headings open a block, paragraphs and list items fill it),
-  entities are decoded, categories and tags are classified into a section and a
-  badge (`rumor`, `official`, `roster-move`, `tournament-recap`), and title tags
-  are matched to `TitleId`.
+  entities are decoded, categories and tags are classified separately from
+  the story's sourcing status, and title tags are matched to `TitleId`.
+* **Sourcing labels** — editors use exact WordPress category or tag slugs:
+  `confirmed`, `official`, or `official-announcement` for confirmed news;
+  `sources` or `sourced-report` for reporting; `rumor`, `rumour`, or `leak`
+  for rumours. Missing and conflicting labels leave stories unclassified.
+  Display names such as “Match Report” and “Unconfirmed” are never proof.
 * **SEO passthrough** — Yoast `yoast_head_json` and RankMath fields become
   `Article.seo`; the article route uses them for title, description, canonical
   and `robots`, with Open Graph `article` fields and a Twitter large-image card
