@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { inEventWindow, spansDay } from "../src/lib/event-window.ts";
+import { inEventWindow, overlapsEventWindow, spansDay } from "../src/lib/event-window.ts";
 
 test("live calendar presets use a request-time reference instead of the frozen editorial seed", () => {
   const page = readFileSync(new URL("../src/app/events/page.tsx", import.meta.url), "utf8");
@@ -38,4 +38,13 @@ test("organizer-verified calendar entries expose sources, not guessed ticket or 
     assert.equal(event.status, undefined);
     assert.doesNotMatch(event.blurb, /Avante|sold out/i);
   }
+});
+
+test("calendar presets include events that overlap the window, not only those ending inside it", () => {
+  const now = "2026-12-18T09:00:00Z";
+  assert.equal(overlapsEventWindow("2027-01-14", "2027-01-24", now, "30d"), true);
+  assert.equal(overlapsEventWindow("2027-01-18", "2027-01-24", now, "30d"), false);
+  assert.equal(overlapsEventWindow("2026-12-31", "2027-01-03", now, "month"), true);
+  assert.equal(overlapsEventWindow("2026-12-11", "2026-12-17", now, "month"), false);
+  assert.equal(overlapsEventWindow("2026-12-11", "2027-02-01", now, "month"), true);
 });

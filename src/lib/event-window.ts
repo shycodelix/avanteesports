@@ -46,6 +46,22 @@ export function inEventWindow(
   return days <= 30;
 }
 
+/** Keep events that run on any day in the preset, including today's events. */
+export function overlapsEventWindow(
+  startIso: string,
+  endIso: string,
+  referenceIso: string,
+  window: EventWindow,
+): boolean {
+  if (window === "all") return true;
+  const start = manilaDay(startIso);
+  const end = manilaDay(endIso);
+  const today = manilaDay(referenceIso);
+  if (!start || !end || !today) return true;
+  if (end < today) return false;
+  return start <= today || inEventWindow(startIso, referenceIso, window);
+}
+
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
