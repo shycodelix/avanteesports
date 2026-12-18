@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Suspense } from "react";
+import { PublisherUpdates } from "@/components/publisher-updates";
+import { getPublisherUpdates } from "@/lib/esports/publisher-updates";
 import { HubHome } from "@/components/hub-home";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusBadge } from "@/components/status-badge";
@@ -26,6 +29,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  const updates = getPublisherUpdates();
   const [articles, board, events, wire, transferRows] = await Promise.all([
     getArticles(),
     getLiveBoard(),
@@ -77,6 +81,8 @@ export default async function HomePage() {
         transfers={transfers}
       />
 
+      <Suspense fallback={null}><LivePublisherUpdates updates={updates} /></Suspense>
+
       {events.length > 0 && (
         <section className="wrap py-16">
           <SectionHeading
@@ -104,4 +110,8 @@ export default async function HomePage() {
       )}
     </>
   );
+}
+
+async function LivePublisherUpdates({ updates }: { updates: ReturnType<typeof getPublisherUpdates> }) {
+  return <PublisherUpdates updates={await updates} />;
 }
