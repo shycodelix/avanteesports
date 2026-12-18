@@ -170,15 +170,23 @@ interface Classification {
   sourcing?: Article["sourcing"];
 }
 
-function classify(names: string[]): Classification {
-  const haystack = names.join(" ").toLowerCase();
+function classify(terms: Term[]): Classification {
+  // Headlines and display names can contain "unconfirmed" or "match report".
+  // Only explicit WordPress category/tag slugs can assert a sourcing status.
+  const slugs = new Set(terms
+    .filter(({ taxonomy }) => taxonomy === "category" || taxonomy === "post_tag")
+    .map(({ slug }) => slug));
+  const confirmed = ["confirmed", "official", "official-announcement"].some((slug) => slugs.has(slug));
+  const reported = ["sources", "sourced-report"].some((slug) => slugs.has(slug));
+  const rumor = ["rumor", "rumour", "leak"].some((slug) => slugs.has(slug));
+  const evidenceCount = Number(confirmed) + Number(reported) + Number(rumor);
+  if (evidenceCount === 1 && !(confirmed && slugs.has("unconfirmed"))) {
+    if (confirmed) return { category: "news", badge: "official", sourcing: "confirmed" };
+    if (reported) return { category: "leaks", badge: "report", sourcing: "sources" };
+    if (rumor) return { category: "leaks", badge: "rumor", sourcing: "rumour" };
+  }
+  const haystack = terms.map(({ name }) => name).join(" ").toLowerCase();
 
-  if (/(rumour|rumor|leak|report)/.test(haystack)) {
-    return { category: "leaks", badge: "rumor", sourcing: "rumour" };
-  }
-  if (/(official|announce|signing|confirmed)/.test(haystack)) {
-    return { category: "news", badge: "official", sourcing: "confirmed" };
-  }
   if (/(roster|transfer|free agent)/.test(haystack)) {
     return { category: "news", badge: "roster-move" };
   }
@@ -197,7 +205,8 @@ function classify(names: string[]): Classification {
 
 interface Term {
   name: string;
-  taxonomy: string;
+  taxonomy?: string;
+  slug?: string;
 }
 
 function embeddedTerms(post: Record<string, unknown>): Term[] {
@@ -210,7 +219,7 @@ function embeddedTerms(post: Record<string, unknown>): Term[] {
       const term = asRecord(raw);
       const name = asString(term?.name);
       if (!name) continue;
-      terms.push({ name, taxonomy: asString(term?.taxonomy) ?? "category" });
+      terms.push({ name, taxonomy: asString(term?.taxonomy), slug: asString(term?.slug) });
     }
   }
 
@@ -309,7 +318,7 @@ export function mapWordPressPost(raw: unknown): Article | null {
 
   const terms = embeddedTerms(root);
   const termNames = terms.map((term) => term.name);
-  const classification = classify(termNames);
+  const classification = classify(terms);
   const image = embeddedImage(root);
   const author = embeddedAuthor(root);
 

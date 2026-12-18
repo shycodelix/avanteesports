@@ -722,6 +722,37 @@ test("a malformed CMS post is dropped, not rendered half-empty", () => {
 });
 
 
+test("WordPress sourcing never comes from a substring in a story term", () => {
+  const post = (terms) => mapWordPressPost({
+    id: 19, slug: "sample-news", title: { rendered: "A newsroom story" },
+    date_gmt: "2026-12-17T10:00:00", content: { rendered: "<p>Article body.</p>" },
+    _embedded: { "wp:term": [terms] },
+  });
+  const term = (name, slug, taxonomy = "post_tag") => ({ name, slug, taxonomy });
+  for (const tags of [
+    [term("Match Report", "match-report")],
+    [term("Unconfirmed", "unconfirmed")],
+    [term("Confirmed", "unrelated")],
+    [term("Confirmed", "confirmed", "series")],
+    [term("Confirmed", "confirmed"), term("Rumour", "rumour")],
+    [term("Confirmed", "confirmed"), term("Unconfirmed", "unconfirmed")],
+    [term("Sourced Report", "sourced-report"), term("Rumour", "rumour")],
+  ]) {
+    const article = post(tags);
+    assert.equal(article.sourcing, undefined, tags.map(({ slug }) => slug).join(", "));
+    assert.equal(article.badge, undefined);
+    assert.equal(article.category, "news");
+  }
+  assert.equal(post([term("Localised confirmation", "confirmed", "category")]).sourcing, "confirmed");
+  const report = post([term("Report", "sourced-report")]);
+  assert.equal(report.sourcing, "sources");
+  assert.equal(report.badge, "report");
+  const rumor = post([term("Rumor", "rumor"), term("Rumour", "rumour")]);
+  assert.equal(rumor.sourcing, "rumour");
+  assert.equal(rumor.badge, "rumor");
+  assert.equal(post([term("Tournament Final", "tournament-final")]).badge, "tournament-recap");
+});
+
 // ── The Vitals ingest ───────────────────────────────────────────────────────
 
 const performanceRoute = require("../src/app/api/performance/route.ts");
