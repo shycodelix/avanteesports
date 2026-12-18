@@ -7,7 +7,7 @@ async function fetchUpdates(publisher: Publisher) {
   const response = await fetch(`https://store.steampowered.com/feeds/news/app/${publisher.app}/`, {
     headers: { Accept: "application/rss+xml", "User-Agent": esportsConfig.userAgent },
     redirect: "error",
-    signal: AbortSignal.timeout(esportsConfig.timeoutMs),
+    signal: AbortSignal.timeout(7000),
     next: { revalidate: 1800 },
   });
   if (!response.ok) throw new Error("Publisher feed unavailable");
