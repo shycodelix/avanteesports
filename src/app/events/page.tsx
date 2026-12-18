@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { allowedValue, canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
 import { breadcrumbJsonLd, eventsJsonLd } from "@/lib/structured-data";
-import { EVENT_WINDOWS, allowedDay, inEventWindow, spansDay } from "@/lib/event-window";
+import { EVENT_WINDOWS, allowedDay, overlapsEventWindow, spansDay } from "@/lib/event-window";
 import { formatWeekday } from "@/lib/format";
 
 import { EventList } from "@/components/event-list";
@@ -77,7 +77,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
     }
     return day
       ? spansDay(event.startDate, event.endDate, day)
-      : inEventWindow(event.endDate, referenceIso, when);
+      : overlapsEventWindow(event.startDate, event.endDate, referenceIso, when);
   });
 
   return (
