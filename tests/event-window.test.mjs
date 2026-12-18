@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { inEventWindow, spansDay } from "../src/lib/event-window.ts";
+
+test("live calendar presets use a request-time reference instead of the frozen editorial seed", () => {
+  const page = readFileSync(new URL("../src/app/events/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(page, /SEED_NOW/);
+  assert.equal(inEventWindow("2026-11-28T12:00:00+08:00", "2026-12-18T03:00:00Z", "month"), false);
+  assert.equal(inEventWindow("2026-12-30T12:00:00+08:00", "2026-12-18T03:00:00Z", "month"), true);
+});
+
+test("relative filters and shared day links use Manila dates at midnight", () => {
+  const nextDay = "2026-12-31T16:00:00Z"; // January 1 in Manila.
+  assert.equal(inEventWindow("2026-12-31T15:59:00Z", nextDay, "30d"), false);
+  assert.equal(inEventWindow("2027-01-30T16:00:00Z", nextDay, "30d"), true);
+  assert.equal(inEventWindow("2027-01-31T16:00:00Z", nextDay, "30d"), false);
+  assert.equal(spansDay("2026-12-31T15:00:00Z", nextDay, "2027-01-01"), true);
+});
+
+test("organizer-verified calendar entries expose sources, not guessed ticket or roster claims", () => {
+  const source = readFileSync(new URL("../src/data/culture.ts", import.meta.url), "utf8");
+  const rows = source.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
+  assert.ok(rows, "calendar seed is present");
+  const events = runInNewContext(rows[1], { avanteOrganizer: null });
+  assert.ok(!events.some(({ id }) => ["e-lec-opening", "e-katowice"].includes(id)));
+  for (const [id, start, end, host] of [
+    ["e-blast-bounty", "2027-01-14", "2027-01-24", "blast.tv"],
+    ["e-iem-krakow", "2027-01-27", "2027-02-07", "pro.eslgaming.com"],
+    ["e-rlcs-worlds", "2026-09-15", "2026-09-20", "www.rocketleague.com"],
+  ]) {
+    const event = events.find((row) => row.id === id);
+    assert.ok(event, id);
+    assert.equal(event.startDate, start);
+    assert.equal(event.endDate, end);
+    assert.equal(new URL(event.sourceUrl).hostname, host);
+    assert.equal(event.status, undefined);
+    assert.doesNotMatch(event.blurb, /Avante|sold out/i);
+  }
+});

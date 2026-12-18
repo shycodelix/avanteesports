@@ -81,7 +81,7 @@ export default async function HomePage() {
         <section className="wrap py-16">
           <SectionHeading
             eyebrow="Calendar"
-            title="Where we will be next"
+            title="Upcoming events"
             action={{ href: "/events", label: "Full calendar" }}
           />
           <div className="mt-8 border-t border-bone/15">
@@ -96,7 +96,7 @@ export default async function HomePage() {
                   <span className="block text-[15px] leading-snug text-bone">{event.name}</span>
                   <span className="mt-1 block text-[11px] text-bone/40">{event.venue} · {event.city}, {event.country}</span>
                 </span>
-                <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />
+                {event.status && <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />}
               </Link>
             ))}
           </div>

@@ -9,7 +9,7 @@ import { formatWeekday } from "@/lib/format";
 import { EventList } from "@/components/event-list";
 import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
-import { SEED_NOW, getEvents, getTitles } from "@/lib/content";
+import { getEvents, getTitles } from "@/lib/content";
 
 export async function generateMetadata({
   searchParams,
@@ -50,8 +50,9 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
   // rendering an empty calendar that looks like a genuine empty result.
   const format = allowedValue(params.format, ["lan", "online", "hybrid"] as const) ?? "all";
   const titleId = allowedValue(params.title, getTitles().map((title) => title.id)) ?? "all";
-  // A preset is measured from the desk's own reference instant, so the same link
-  // shows the same window on every device until the calendar is fed live events.
+  // All relative filters in this response share one instant, interpreted in
+  // Manila by the calendar helpers, rather than a frozen editorial seed.
+  const referenceIso = new Date().toISOString();
   const when = allowedValue(params.when, EVENT_WINDOWS) ?? "all";
   // One day is its own view: it wins over a preset, so a shared link to a date
   // opens on that date rather than on a window that happens to contain it.
@@ -76,7 +77,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
     }
     return day
       ? spansDay(event.startDate, event.endDate, day)
-      : inEventWindow(event.endDate, SEED_NOW.toISOString(), when);
+      : inEventWindow(event.endDate, referenceIso, when);
   });
 
   return (

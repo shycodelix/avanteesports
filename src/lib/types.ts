@@ -257,7 +257,8 @@ export interface EventItem {
   startDate: string;
   endDate: string;
   venue: string;
-  status: EventStatus;
+  status?: EventStatus;
+  sourceUrl?: string;
   blurb: string;
   /**
    * Set only when the event's own record names its organiser: the calendar
