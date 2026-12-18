@@ -71,11 +71,18 @@ export function EventList({ events }: { events: EventItem[] }) {
                     <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-bone/55">
                       {event.blurb}
                     </p>
+                    {event.sourceUrl && (
+                      <a className="mt-2 inline-block text-xs text-bone/80 underline underline-offset-4" href={event.sourceUrl} aria-label={`Official details for ${event.name}`}>
+                        Official details
+                      </a>
+                    )}
                   </div>
 
-                  <div className="flex md:justify-end">
-                    <StatusBadge status={event.status} />
-                  </div>
+                  {event.status && (
+                    <div className="flex md:justify-end">
+                      <StatusBadge status={event.status} />
+                    </div>
+                  )}
                 </li>
               );
             })}
