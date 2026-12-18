@@ -361,7 +361,12 @@ no build settings or rewrites are required. Set `NEXT_PUBLIC_SITE_URL=https://av
 when the custom domain is attached. PandaScore and approved Liquipedia feeds start
 once their credentials are configured. Fonts are self-hosted through `next/font`.
 
-Runtime feeds are enabled by default. OpenDota is keyless; the VLR adapter stays
+Runtime feeds are enabled by default. The homepage Publisher Updates rail reads
+Valve’s public Steam RSS feeds for Dota 2 and Counter-Strike 2 without keys. It
+links to headlines and dates only, retains distinct repeated patch titles,
+caches each title separately, and omits an empty or unavailable section. These
+are publisher announcements, not fixtures, scores, or Avante reporting.
+OpenDota is keyless; the VLR adapter stays
 disabled until an authorized mirror URL is configured. Add `PANDASCORE_TOKEN` to
 enable multi-title fixtures and tournament coverage. `.env.example` lists optional
 settings and `ESPORTS_LIVE=0` disables provider calls.
