@@ -20,8 +20,8 @@ test("relative filters and shared day links use Manila dates at midnight", () =>
 });
 
 test("organizer-verified calendar entries expose sources, not guessed ticket or roster claims", () => {
-  const module = readFileSync(new URL("../src/data/culture.ts", import.meta.url), "utf8");
-  const rows = module.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
+  const source = readFileSync(new URL("../src/data/culture.ts", import.meta.url), "utf8");
+  const rows = source.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
   assert.ok(rows, "calendar seed is present");
   const events = runInNewContext(rows[1], { avanteOrganizer: null });
   assert.ok(!events.some(({ id }) => ["e-lec-opening", "e-katowice"].includes(id)));
