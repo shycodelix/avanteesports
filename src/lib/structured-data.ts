@@ -105,6 +105,7 @@ export function eventsJsonLd(events: EventItem[]) {
         // The event's own day view, the same link the calendar's rows carry —
         // not the calendar root, which every row would share.
         url: absoluteUrl(eventDayHref(event.startDate)),
+        ...(event.sourceUrl ? { sameAs: event.sourceUrl } : {}),
         location: {
           "@type": "Place",
           name: event.venue,

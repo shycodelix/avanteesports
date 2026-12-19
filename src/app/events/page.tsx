@@ -105,7 +105,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             gets in a room.
           </>
         }
-        description="Arena weekends, online cups and the watch parties we host across the Philippines. Dates are local to the venue; everything else is on the matches desk."
+        description="LANs, online cups and watch parties we host or cover. Dates are local to the venue; individual fixtures are on the matches desk."
         meta={[
           { label: "On the calendar", value: String(events.length) },
           { label: "Time zone", value: "PHT" },
@@ -175,7 +175,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
 
         {/* The calendar has its own empty state; a filtered view gets one that
             names the window rather than repeating the generic notice. */}
-        {events.length > 0 && <EventList events={events} />}
+        {events.length > 0 && <EventList events={events} referenceIso={referenceIso} />}
 
         {events.length === 0 && (
           <div className="border border-bone/15 bg-ink-2 p-8">
@@ -188,10 +188,10 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             </h2>
             <p className="mt-3 max-w-md text-sm text-bone/55">
               {day
-                ? "No Avante date covers it. The rest of the calendar is one click away."
+                ? "No listed event covers it. The rest of the calendar is one click away."
                 : when === "all"
                   ? "No event matches these filters. Try fewer search terms or clear the filters."
-                  : "No Avante date falls inside this window. The whole calendar is one click away."}
+                  : "No listed event falls inside this window. The whole calendar is one click away."}
             </p>
             <Link
               href="/events"
@@ -204,8 +204,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5 text-[11px] text-bone/35">
           <span>
-            Press and creator accreditation opens four weeks before each arena
-            event.
+            For press and creator accreditation at Avante-hosted events, contact our team.
           </span>
           <a
             href="mailto:avanteesports@gmail.com"
