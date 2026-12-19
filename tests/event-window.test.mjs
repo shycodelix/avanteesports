@@ -30,6 +30,7 @@ test("organizer-verified calendar entries expose sources, not guessed ticket or 
     ["e-vct-pacific-kickoff-2027", "2027-01-11", "2027-01-31", "valorantesports.com"],
     ["e-m8-knockouts", "2027-01-14", "2027-01-19", "en.moonton.com"],
     ["e-blast-bounty", "2027-01-14", "2027-01-24", "blast.tv"],
+    ["e-pgl-bucharest-2027", "2027-01-17", "2027-01-24", "www.pglesports.com"],
     ["e-iem-krakow", "2027-01-27", "2027-02-07", "pro.eslgaming.com"],
     ["e-rlcs-worlds", "2026-09-15", "2026-09-20", "www.rocketleague.com"],
   ]) {
@@ -41,6 +42,26 @@ test("organizer-verified calendar entries expose sources, not guessed ticket or 
     assert.equal(event.status, undefined);
     assert.doesNotMatch(event.blurb, /Avante|sold out/i);
   }
+  const final = events.find(({ id }) => id === "e-kespa");
+  assert.equal(final.name, "2026 LoL KeSPA Cup Final");
+  assert.equal(final.startDate, "2026-08-18");
+  assert.equal(final.endDate, "2026-08-18");
+  assert.equal(final.city, "Daejeon");
+  assert.equal(final.venue, "Daejeon Esports Arena");
+  assert.equal(final.organizer.name, "Korea e-Sports Association");
+  assert.equal(final.sourceUrl, "https://e-sports.or.kr/news/media_view?brd_id=3BTO40NX0001");
+  assert.equal(final.status, undefined);
+  assert.equal(spansDay(final.startDate, final.endDate, "2026-08-18"), true);
+  assert.equal(spansDay(final.startDate, final.endDate, "2026-11-25"), false);
+  assert.equal(overlapsEventWindow(final.startDate, final.endDate, "2026-12-19T00:00:00Z", "upcoming"), false);
+  assert.equal(overlapsEventWindow(final.startDate, final.endDate, "2026-12-19T00:00:00Z", "all"), true);
+  const bucharest = events.find(({ id }) => id === "e-pgl-bucharest-2027");
+  assert.equal(bucharest.titleId, "cs2");
+  assert.equal(bucharest.format, "lan");
+  assert.equal(bucharest.city, "Bucharest");
+  assert.equal(bucharest.organizer.name, "PGL");
+  assert.equal(spansDay(bucharest.startDate, bucharest.endDate, "2027-01-17"), true);
+  assert.equal(spansDay(bucharest.startDate, bucharest.endDate, "2027-01-16"), false);
 });
 
 test("calendar presets include events that overlap the window, not only those ending inside it", () => {

@@ -1,8 +1,9 @@
 import { StatusBadge } from "@/components/status-badge";
+import { overlapsEventWindow } from "@/lib/event-window";
 import { eventDayParts, formatDateRange, formatMonth } from "@/lib/format";
 import type { EventItem } from "@/lib/types";
 
-export function EventList({ events }: { events: EventItem[] }) {
+export function EventList({ events, referenceIso }: { events: EventItem[]; referenceIso: string }) {
   if (events.length === 0) {
     return (
       <p className="border-t border-bone/10 py-10 text-sm text-bone/45">
@@ -65,7 +66,7 @@ export function EventList({ events }: { events: EventItem[] }) {
                       {event.name}
                     </h3>
                     <p className="mt-1 text-[11px] text-bone/40">
-                      {event.venue} · {event.city}, {event.country} ·{" "}
+                      {event.venue !== event.city && `${event.venue} · `}{event.city}, {event.country} ·{" "}
                       {event.format === "lan" ? "On site" : event.format}
                     </p>
                     <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-bone/55">
@@ -78,7 +79,7 @@ export function EventList({ events }: { events: EventItem[] }) {
                     )}
                   </div>
 
-                  {event.status && (
+                  {event.status && overlapsEventWindow(event.startDate, event.endDate, referenceIso, "upcoming") && (
                     <div className="flex md:justify-end">
                       <StatusBadge status={event.status} />
                     </div>
