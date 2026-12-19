@@ -10,7 +10,7 @@ import { titleById } from "@/data/catalogue";
 import { getLiveBoard, getTeamOrFallback } from "@/lib/content";
 import { manilaDay } from "@/lib/event-window";
 import { formatKickoff } from "@/lib/format";
-import { seriesScore } from "@/lib/match-display";
+import { findMatch, seriesScore } from "@/lib/match-display";
 import { canonicalPath } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +23,7 @@ export const metadata: Metadata = {
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const board = await getLiveBoard();
-  // Next already decodes dynamic route segments.
-  const match = [...board.live, ...board.upcoming, ...board.results].find((entry) => entry.id === id);
+  const match = findMatch([...board.live, ...board.upcoming, ...board.results], id);
   if (!match) notFound();
 
   const home = getTeamOrFallback(match.home.teamId, match.home.name, match.home.short, match.home.logoUrl);
