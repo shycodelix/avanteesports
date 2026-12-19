@@ -1,3 +1,4 @@
+import { SourceCredit } from "@/components/source-credit";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -92,18 +93,26 @@ export default async function HomePage() {
           />
           <div className="mt-8 border-t border-bone/15">
             {events.map((event) => (
-              <Link
-                key={event.id}
-                href={eventDayHref(event.startDate)}
-                className="group grid gap-3 border-b border-bone/10 py-5 transition-colors hover:bg-bone/[0.02] md:grid-cols-[150px_1fr_auto] md:items-center md:gap-6"
-              >
-                <span className="text-[11px] text-bone/45 tnum">{formatDateRange(event.startDate, event.endDate)}</span>
-                <span>
-                  <span className="block text-[15px] leading-snug text-bone">{event.name}</span>
-                  <span className="mt-1 block text-[11px] text-bone/40">{event.venue} · {event.city}, {event.country}</span>
-                </span>
-                {event.status && <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />}
-              </Link>
+              <div key={event.id} className="border-b border-bone/10 py-5">
+                <Link
+                  href={eventDayHref(event.startDate)}
+                  className="group grid gap-3 transition-colors hover:bg-bone/[0.02] md:grid-cols-[150px_1fr_auto] md:items-center md:gap-6"
+                >
+                  <span className="text-[11px] text-bone/45 tnum">{formatDateRange(event.startDate, event.endDate)}</span>
+                  <span>
+                    <span className="block text-[15px] leading-snug text-bone">{event.name}</span>
+                    <span className="mt-1 block text-[11px] text-bone/40">{event.venue} · {event.city}, {event.country}</span>
+                  </span>
+                  {event.status && <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />}
+                </Link>
+                {event.sourceUrl && (
+                  <SourceCredit
+                    label={event.organizer?.name ?? `Official details for ${event.name}`}
+                    href={event.sourceUrl}
+                    className="mt-2 md:ml-[174px]"
+                  />
+                )}
+              </div>
             ))}
           </div>
         </section>

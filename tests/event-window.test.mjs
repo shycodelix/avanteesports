@@ -24,8 +24,11 @@ test("organizer-verified calendar entries expose sources, not guessed ticket or 
   const rows = source.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
   assert.ok(rows, "calendar seed is present");
   const events = runInNewContext(rows[1], { avanteOrganizer: null });
+  assert.equal(events.find(({ id }) => id === "e-open-day")?.draft, true);
   assert.ok(!events.some(({ id }) => ["e-lec-opening", "e-katowice"].includes(id)));
   for (const [id, start, end, host] of [
+    ["e-vct-pacific-kickoff-2027", "2027-01-11", "2027-01-31", "valorantesports.com"],
+    ["e-m8-knockouts", "2027-01-14", "2027-01-19", "en.moonton.com"],
     ["e-blast-bounty", "2027-01-14", "2027-01-24", "blast.tv"],
     ["e-iem-krakow", "2027-01-27", "2027-02-07", "pro.eslgaming.com"],
     ["e-rlcs-worlds", "2026-09-15", "2026-09-20", "www.rocketleague.com"],
@@ -57,4 +60,14 @@ test("event searches ignore accents and match terms across the event name and pl
   assert.equal(matchesEventSearch(krakow,eventSearchTerms("kraków berlin")),false);
   assert.equal(matchesEventSearch(krakow,eventSearchTerms("  ")),true);
   assert.ok(eventSearchTerms("z".repeat(2000))[0].length<=120);
+});
+
+test("unbounded upcoming window keeps the whole end day, then drops the event at Manila midnight", () => {
+  const start = "2027-01-14";
+  const end = "2027-01-19";
+  assert.equal(overlapsEventWindow(start, end, "2027-01-19T15:59:59Z", "upcoming"), true);
+  assert.equal(overlapsEventWindow(start, end, "2027-01-19T16:00:00Z", "upcoming"), false);
+  assert.equal(overlapsEventWindow("2027-05-01", "2027-05-02", "2027-01-19T16:00:00Z", "upcoming"), true);
+  assert.equal(overlapsEventWindow(start, end, "2027-01-19T16:00:00Z", "all"), true);
+  assert.equal(overlapsEventWindow("invalid", end, "2027-01-19T15:59:59Z", "upcoming"), false);
 });

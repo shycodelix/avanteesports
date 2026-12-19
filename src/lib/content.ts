@@ -13,6 +13,7 @@ import { events as eventSeed } from "@/data/culture";
 import { hubs as hubSeed } from "@/data/hubs";
 import { capabilities, studioProjects, talent } from "@/data/studio";
 import { SEED_NOW } from "@/lib/clock";
+import { overlapsEventWindow } from "@/lib/event-window";
 import { getLiveBoard, getProviderHealth } from "@/lib/esports";
 import { getOpenDotaStats } from "@/lib/esports/providers/opendota-stats";
 import { getPandaScoreTournamentStandings } from "@/lib/esports/providers/pandascore-standings";
@@ -326,25 +327,26 @@ export async function getTransferCounts(): Promise<Record<TransferStatus, number
 export interface EventFilter {
   format?: EventFormat | typeof ALL;
   titleId?: TitleId | typeof ALL;
-  upcomingOnly?: boolean;
 }
 
 export async function getEvents(filter: EventFilter = {}): Promise<EventItem[]> {
-  const { format = ALL, titleId = ALL, upcomingOnly = false } = filter;
+  const { format = ALL, titleId = ALL } = filter;
 
   return eventSeed
     .filter((event) => {
+      if (event.draft) return false;
       if (format !== ALL && event.format !== format) return false;
       if (titleId !== ALL && event.titleId !== titleId) return false;
-      if (upcomingOnly && Date.parse(event.endDate) < SEED_NOW.getTime()) return false;
       return true;
     })
     .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
 }
 
-export async function getUpcomingEvents(limit = 3): Promise<EventItem[]> {
-  const list = await getEvents({ upcomingOnly: true });
-  return list.slice(0, limit);
+export async function getUpcomingEvents(limit = 3, referenceIso = new Date().toISOString()): Promise<EventItem[]> {
+  const list = await getEvents();
+  return list
+    .filter((event) => overlapsEventWindow(event.startDate, event.endDate, referenceIso, "upcoming"))
+    .slice(0, limit);
 }
 
 // ── Studio ─────────────────────────────────────────────────────────────────
