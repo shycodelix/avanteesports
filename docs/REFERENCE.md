@@ -97,7 +97,7 @@ adapts that pattern in `src/lib/match-form.ts` and `src/components/team-form.tsx
 This is pattern-only absorption. No Sheep Esports code, copy, logo, photography
 or data was copied, and no view counts, ratings or traits are invented.
 
-## R-153 pass (2026-12-20): match list, match detail, team presentation and form empty state
+## R-155 pass (2026-12-20): match list, match detail, team presentation and form empty state
 
 Sheep's schedule/results switch and two-sided scoreboard rhythm are now carried
 through the full match flow, still pattern-only:
