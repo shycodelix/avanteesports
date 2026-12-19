@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
-import { inEventWindow, overlapsEventWindow, spansDay } from "../src/lib/event-window.ts";
+import { calendarDayRail, inEventWindow, manilaDay, overlapsEventWindow, spansDay } from "../src/lib/event-window.ts";
 
 test("live calendar presets use a request-time reference instead of the frozen editorial seed", () => {
   const page = readFileSync(new URL("../src/app/events/page.tsx", import.meta.url), "utf8");
@@ -70,4 +70,33 @@ test("unbounded upcoming window keeps the whole end day, then drops the event at
   assert.equal(overlapsEventWindow("2027-05-01", "2027-05-02", "2027-01-19T16:00:00Z", "upcoming"), true);
   assert.equal(overlapsEventWindow(start, end, "2027-01-19T16:00:00Z", "all"), true);
   assert.equal(overlapsEventWindow("invalid", end, "2027-01-19T15:59:59Z", "upcoming"), false);
+});
+
+test("a seven-day match rail uses PHT kickoff dates across midnight and year boundaries", () => {
+  const rail = calendarDayRail("2027-01-01", [
+    "2026-12-31T15:59:59Z",
+    "2026-12-31T16:00:00Z",
+    "2027-01-01T15:59:59Z",
+    "2027-01-01T16:00:00Z",
+    "not scheduled",
+  ]);
+  assert.deepEqual(rail.days.map(({ day, count }) => [day, count]), [
+    ["2026-12-29", 0], ["2026-12-30", 0], ["2026-12-31", 1], ["2027-01-01", 2],
+    ["2027-01-02", 1], ["2027-01-03", 0], ["2027-01-04", 0],
+  ]);
+  assert.equal(manilaDay("2026-12-31T16:00:00Z"), "2027-01-01");
+});
+
+test("date rail jumps only to the nearest known fixtures outside the visible dates", () => {
+  const rail = calendarDayRail("2028-02-29", [
+    "2028-04-12T00:00:00Z", "2028-02-18T00:00:00Z",
+    "2028-03-08T00:00:00Z", "2028-02-25T00:00:00Z",
+  ]);
+  assert.equal(rail.earlier, "2028-02-25");
+  assert.equal(rail.later, "2028-03-08");
+  assert.equal(rail.days.at(1).day, "2028-02-27");
+  assert.equal(rail.days.at(-1).day, "2028-03-03");
+  assert.equal(calendarDayRail("2027-02-29", []).days.length, 0);
+  assert.equal(calendarDayRail("2027-01-01", []).earlier, undefined);
+  assert.equal(calendarDayRail("2027-01-01", []).later, undefined);
 });
