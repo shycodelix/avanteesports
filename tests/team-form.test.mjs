@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { recentForm } from "../src/lib/match-form.ts";
@@ -70,4 +71,11 @@ test("form hides cleanly when the board has no completed rows for the team", () 
     50,
   );
   assert.equal(capped.length, 10);
+});
+
+test("the dedicated avante-esports team route renders the provider form strip and credit", () => {
+  const source = readFileSync(new URL("../src/app/teams/avante-esports/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /recentForm\(board\.results, \{ id: "avante-esports", name: team\.name \}, 5\)/);
+  assert.match(source, /<FormPills teamName=\{team\.name\} results=\{providerForm\} \/>/);
+  assert.match(source, /<CreditLine source=\{formSources\.join\(" · "\)\} fetchedAt=\{board\.generatedAt\} \/>/);
 });

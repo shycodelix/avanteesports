@@ -3,11 +3,15 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { CountryFlag } from "@/components/country-flag";
+import { CreditLine } from "@/components/credit-line";
 import { PageHeader } from "@/components/page-header";
+import { FormPills } from "@/components/team-form";
 import { RosterAvatar } from "@/components/roster-avatar";
 import { VALORANT_RESULTS, VALORANT_ROSTER, VALORANT_STAFF, VALORANT_TEAM } from "@/data/valorant";
 import { cn } from "@/lib/cn";
+import { getLiveBoard } from "@/lib/content";
 import { getTeamProfile } from "@/lib/esports/web-extractors";
+import { recentForm } from "@/lib/match-form";
 import { openGraphBase } from "@/lib/site";
 import { sportsTeamJsonLd } from "@/lib/structured-data";
 
@@ -63,6 +67,9 @@ export default async function ValorantTeamPage() {
   // squad's local portraits; this is the live cross-check, and it is what keeps
   // the page honest if VLR's roster moves before the desk updates the file.
   const synced = await getTeamProfile("avante-esports");
+  const board = await getLiveBoard();
+  const providerForm = recentForm(board.results, { id: "avante-esports", name: team.name }, 5);
+  const formSources = [...new Set(providerForm.map((row) => row.source).filter(Boolean))];
 
   // Same records as the page itself, so the schema cannot name a player the
   // roster has dropped or miss one it gained.
@@ -200,6 +207,13 @@ export default async function ValorantTeamPage() {
               Auto-built team pages →
             </Link>
           </p>
+        )}
+
+        {providerForm.length > 0 && (
+          <div className="mt-4 max-w-2xl">
+            <FormPills teamName={team.name} results={providerForm} />
+            <CreditLine source={formSources.join(" · ")} fetchedAt={board.generatedAt} />
+          </div>
         )}
 
         <section className="mt-12">
