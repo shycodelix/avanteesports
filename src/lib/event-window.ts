@@ -51,12 +51,13 @@ export function overlapsEventWindow(
   startIso: string,
   endIso: string,
   referenceIso: string,
-  window: EventWindow,
+  window: EventWindow | "upcoming",
 ): boolean {
   if (window === "all") return true;
   const start = manilaDay(startIso);
   const end = manilaDay(endIso);
   const today = manilaDay(referenceIso);
+  if (window === "upcoming") return !!start && !!end && !!today && start <= end && end >= today;
   if (!start || !end || !today) return true;
   if (end < today) return false;
   return start <= today || inEventWindow(startIso, referenceIso, window);

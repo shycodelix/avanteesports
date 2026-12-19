@@ -249,6 +249,8 @@ export type EventStatus = "on-sale" | "invite-only" | "free-entry" | "sold-out";
 
 export interface EventItem {
   id: string;
+  /** Retained in the seed, but excluded from all public calendar views. */
+  draft?: true;
   name: string;
   titleId?: TitleId;
   city: string;
