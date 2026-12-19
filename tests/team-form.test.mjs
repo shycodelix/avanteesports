@@ -102,7 +102,7 @@ test("the form blocks have a truthful empty state and never invent a W/L chip", 
   assert.equal(empty.length, 0);
 });
 
-test("match list, match detail and team pages carry the R-153 Sheep-style presentation", () => {
+test("match list, match detail and team pages carry the R-155 Sheep-style presentation", () => {
   const list = readFileSync(new URL("../src/app/matches/page.tsx", import.meta.url), "utf8");
   assert.match(list, /aria-label="Match state"/);
   assert.match(list, /Schedule &amp; results/);
@@ -125,7 +125,7 @@ test("match list, match detail and team pages carry the R-153 Sheep-style presen
   assert.match(css, /team-form-row:hover \.team-form-chevron/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\)/);
   const reference = readFileSync(new URL("../docs/REFERENCE.md", import.meta.url), "utf8");
-  assert.match(reference, /R-153 pass \(2026-12-20\)/);
+  assert.match(reference, /R-155 pass \(2026-12-20\)/);
   assert.match(reference, /pattern-only/i);
   const attribution = readFileSync(new URL("../docs/ATTRIBUTION.md", import.meta.url), "utf8");
   assert.match(attribution, /continued 2026-12-19 and 2026-12-20/);
