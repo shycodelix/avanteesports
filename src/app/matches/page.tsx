@@ -8,6 +8,7 @@ import { DataFreshness } from "@/components/data-freshness";
 import { FilterBar } from "@/components/filter-bar";
 import { LiveStats } from "@/components/live-stats";
 import { MatchCard } from "@/components/match-card";
+import { MatchDetailsLink } from "@/components/match-details-link";
 import { PageHeader } from "@/components/page-header";
 import { SourceCredit } from "@/components/source-credit";
 import { StatusBadge } from "@/components/status-badge";
@@ -16,6 +17,7 @@ import { titleById } from "@/data/catalogue";
 import { getLiveBoard, getTeamOrFallback, getTitles } from "@/lib/content";
 import { allowedDay, calendarDayRail, manilaDay } from "@/lib/event-window";
 import { formatKickoff, formatWeekday } from "@/lib/format";
+import { seriesScore } from "@/lib/match-display";
 import type { Match } from "@/lib/types";
 
 export async function generateMetadata({
@@ -107,30 +109,33 @@ function MatchDateRail({
 function ResultRow({ match }: { match: Match }) {
   const home = getTeamOrFallback(match.home.teamId, match.home.name, match.home.short, match.home.logoUrl);
   const away = getTeamOrFallback(match.away.teamId, match.away.name, match.away.short, match.away.logoUrl);
-  const homeWon = (match.home.score ?? 0) > (match.away.score ?? 0);
+  const score = seriesScore(match);
   const title = titleById.get(match.titleId);
 
   return (
-    <li className="grid grid-cols-1 gap-1.5 border-b border-bone/10 py-4 transition-colors hover:bg-bone/[0.02] md:grid-cols-[92px_1fr_1fr_auto] md:items-center md:gap-6">
+    <li className="grid grid-cols-1 gap-1.5 border-b border-bone/10 py-4 transition-colors hover:bg-bone/[0.02] md:grid-cols-[92px_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-5">
       <span className="hidden text-[11px] text-bone/40 tnum md:block">
         {formatKickoff(match.startsAt)}
       </span>
       <span className="flex min-w-0 items-center gap-2.5">
         <TeamBadge team={home} size="sm" />
-        <span className={`flex-1 text-[13px] leading-tight ${homeWon ? "text-bone" : "text-bone/50"}`}>
+        <span className={`flex-1 text-[13px] leading-tight ${score.winner === "away" ? "text-bone/65" : "text-bone"}`}>
           {home.name}
         </span>
-        <span className="font-display text-sm text-bone tnum">{match.home.score}</span>
+        <span className="font-display text-sm text-bone tnum">{score.home ?? "–"}</span>
       </span>
       <span className="flex min-w-0 items-center gap-2.5">
         <TeamBadge team={away} size="sm" />
-        <span className={`flex-1 text-[13px] leading-tight ${homeWon ? "text-bone/50" : "text-bone"}`}>
+        <span className={`flex-1 text-[13px] leading-tight ${score.winner === "home" ? "text-bone/65" : "text-bone"}`}>
           {away.name}
         </span>
-        <span className="font-display text-sm text-bone/70 tnum">{match.away.score}</span>
+        <span className="font-display text-sm text-bone/70 tnum">{score.away ?? "–"}</span>
       </span>
-      <span className="hidden justify-self-end text-[10px] text-bone/35 md:block">
-        {title?.short} · {match.tournament}
+      <span className="flex min-w-0 items-center justify-between gap-3 md:justify-self-end">
+        <span className="min-w-0 truncate text-[11px] text-bone/55 md:hidden lg:block lg:max-w-[12rem]">
+          {title?.short} · {match.tournament}
+        </span>
+        <MatchDetailsLink id={match.id} home={home.name} away={away.name} />
       </span>
     </li>
   );

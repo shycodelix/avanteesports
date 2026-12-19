@@ -7,8 +7,9 @@ import { CreditLine } from "@/components/credit-line";
 import { Pubmat } from "@/components/pubmat";
 import { Reveal } from "@/components/reveal";
 import { TeamBadge } from "@/components/team-badge";
-import { formatDate, formatDayMonth, formatKickoff, formatTime } from "@/lib/format";
+import { formatDate, formatDayMonth, formatTime } from "@/lib/format";
 import { getTeamOrFallback } from "@/lib/content";
+import { matchPath, seriesScore } from "@/lib/match-display";
 import { boardRows } from "@/lib/esports/board-rows";
 import type { BoardMatch } from "@/lib/esports/types";
 import type { FeedItem } from "@/lib/esports/wire";
@@ -45,12 +46,11 @@ function leagueTitle(league: Tournament): string {
 function MatchCardRow({ m }: { m: BoardMatch }) {
   const home = teamFor(m, "home");
   const away = teamFor(m, "away");
-  // Providers send 0 for an unplayed match; only a live/completed match has a score.
-  const played = m.status !== "upcoming";
+  const score = seriesScore(m);
   return (
     <li>
       <Link
-        href={`/matches/${encodeURIComponent(m.id)}`}
+        href={matchPath(m.id)}
         className="group grid gap-1.5 border-b border-bone/10 px-3 py-3 transition-colors duration-150 hover:bg-bone/[0.04]"
       >
         <span className="flex items-center justify-between gap-3 text-[11px] text-bone/40">
@@ -65,12 +65,12 @@ function MatchCardRow({ m }: { m: BoardMatch }) {
         <span className="flex items-center gap-2 py-0.5">
           <TeamBadge team={home} size="sm" />
           <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-bone">{home.short ?? home.name}</span>
-          <span className="tnum text-[12px] text-bone/60">{played ? (m.home.score ?? "–") : "–"}</span>
+          <span className="tnum text-[12px] text-bone/60">{score.home ?? "–"}</span>
         </span>
         <span className="flex items-center gap-2 py-0.5">
           <TeamBadge team={away} size="sm" />
           <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-bone">{away.short ?? away.name}</span>
-          <span className="tnum text-[12px] text-bone/60">{played ? (m.away.score ?? "–") : "–"}</span>
+          <span className="tnum text-[12px] text-bone/60">{score.away ?? "–"}</span>
         </span>
       </Link>
     </li>

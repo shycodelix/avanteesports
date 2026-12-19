@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { MatchDetailsLink } from "@/components/match-details-link";
 import { StatusBadge } from "@/components/status-badge";
 import { TeamBadge } from "@/components/team-badge";
 import { titleById } from "@/data/catalogue";
@@ -85,7 +86,7 @@ export function MatchCard({ match }: { match: Match }) {
         <StatusBadge status={match.status} />
       </header>
 
-      <div className="mt-5 space-y-2.5">
+      <div className="mt-5 space-y-2.5 pb-4">
         <SideRow
           team={home}
           score={match.home.score}
@@ -99,11 +100,9 @@ export function MatchCard({ match }: { match: Match }) {
         />
       </div>
 
-      <footer className="mt-auto flex items-center justify-between gap-3 border-t border-bone/10 pt-3 text-[11px] text-bone/45">
-        <span>{formatKickoff(match.startsAt)}</span>
-        <span className="truncate text-right">
-          {match.status === "completed" ? `BO${match.bestOf} · final` : `BO${match.bestOf}`}
-        </span>
+      <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-2 border-t border-bone/10 text-[11px] text-bone/55">
+        <span className="py-2">{formatKickoff(match.startsAt)} · BO{match.bestOf}</span>
+        <MatchDetailsLink id={match.id} home={home.name} away={away.name} />
       </footer>
 
       {match.note && (
