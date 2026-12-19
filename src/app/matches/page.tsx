@@ -9,11 +9,13 @@ import { FilterBar } from "@/components/filter-bar";
 import { LiveStats } from "@/components/live-stats";
 import { MatchCard } from "@/components/match-card";
 import { PageHeader } from "@/components/page-header";
+import { SourceCredit } from "@/components/source-credit";
 import { StatusBadge } from "@/components/status-badge";
 import { TeamBadge } from "@/components/team-badge";
 import { titleById } from "@/data/catalogue";
 import { getLiveBoard, getTeamOrFallback, getTitles } from "@/lib/content";
-import { formatKickoff } from "@/lib/format";
+import { allowedDay, calendarDayRail, manilaDay } from "@/lib/event-window";
+import { formatKickoff, formatWeekday } from "@/lib/format";
 import type { Match } from "@/lib/types";
 
 export async function generateMetadata({
@@ -45,7 +47,61 @@ export async function generateMetadata({
 export const dynamic = "force-dynamic";
 
 interface MatchesPageProps {
-  searchParams: Promise<{ title?: string; status?: string; q?: string }>;
+  searchParams: Promise<{ title?: string; status?: string; q?: string; day?: string | string[] }>;
+}
+
+function MatchDateRail({
+  rail,
+  current,
+  today,
+  sourceLabel,
+}: {
+  rail: ReturnType<typeof calendarDayRail>;
+  current: { title?: string; status?: string; q?: string; day?: string };
+  today?: string;
+  sourceLabel: string;
+}) {
+  const hrefFor = (day?: string) => canonicalPath("/matches", { ...current, day });
+  const jumpClass = "inline-flex min-h-11 items-center px-2 text-xs text-bone/65 transition-colors hover:text-bone focus-visible:outline focus-visible:outline-2 focus-visible:outline-cobalt";
+  return (
+    <div className="border-b border-bone/10 bg-ink-2">
+      <nav aria-label="Match dates in Philippine time" className="wrap py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <span className="text-xs font-medium text-bone/70">Kickoff date · PHT</span>
+          <div className="flex flex-wrap items-center">
+            {rail.earlier && <Link prefetch={false} href={hrefFor(rail.earlier)} className={jumpClass}>← Earlier fixtures</Link>}
+            <Link prefetch={false} href={hrefFor()} aria-current={!current.day ? "true" : undefined} className={`${jumpClass} ${!current.day ? "underline underline-offset-4" : ""}`}>
+              All dates
+            </Link>
+            {rail.later && <Link prefetch={false} href={hrefFor(rail.later)} className={jumpClass}>Later fixtures →</Link>}
+          </div>
+        </div>
+        <ul className="flex gap-1.5 overflow-x-auto py-1">
+          {rail.days.map(({ day, count }) => {
+            const active = day === current.day;
+            return (
+              <li key={day} className="min-w-[86px] flex-1">
+                <Link
+                  prefetch={false}
+                  href={hrefFor(day)}
+                  aria-current={active ? "true" : undefined}
+                  className={`flex min-h-[48px] flex-col justify-center gap-0.5 rounded-md border px-2 py-1.5 text-[11px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cobalt ${active ? "border-bone bg-bone text-ink" : "border-bone/15 text-bone/75 hover:border-bone/40 hover:text-bone"}`}
+                >
+                  <time dateTime={day} className="whitespace-nowrap font-medium">{formatWeekday(day)}</time>
+                  <span>
+                    {day === today ? "Today" : ""}
+                    {day === today && count > 0 ? " · " : ""}
+                    {count > 0 ? `${count} ${count === 1 ? "match" : "matches"}` : ""}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {sourceLabel && <SourceCredit label={sourceLabel} className="mt-1" />}
+      </nav>
+    </div>
+  );
 }
 
 function ResultRow({ match }: { match: Match }) {
@@ -85,8 +141,8 @@ function EmptyState() {
     <div className="border border-bone/15 bg-ink-2 p-8">
       <h2 className="display-lg">No fixtures in this view.</h2>
       <p className="mt-3 max-w-md text-sm text-bone/55">
-        No provider matches are available for this view. Try another title or
-        status filter.
+        No provider matches are available for this view. Try another date, title
+        or status filter.
       </p>
       <Link
         href="/matches"
@@ -106,15 +162,17 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
     allowedValue(params.status, ["live", "upcoming", "completed"] as const) ?? "all";
   // The board's own names are what a reader searches; an empty query is simply
   // the unfiltered board.
-  const q = params.q ?? "";
-  const needle = q.trim().toLowerCase();
+  const q = typeof params.q === "string" ? params.q.trim() : "";
+  const needle = q.toLowerCase();
+  const day = allowedDay(typeof params.day === "string" ? params.day : undefined);
+  const today = manilaDay(new Date().toISOString());
 
   const [board, titles] = await Promise.all([
     getLiveBoard(),
     Promise.resolve(getTitles()),
   ]);
 
-  const matches: Match[] = [...board.live, ...board.upcoming, ...board.results].filter(
+  const matchingFilters = [...board.live, ...board.upcoming, ...board.results].filter(
     (match) => {
       if (titleId !== "all" && match.titleId !== titleId) return false;
       if (status !== "all" && match.status !== status) return false;
@@ -125,6 +183,15 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
         .includes(needle);
     },
   );
+  const matches = day ? matchingFilters.filter((match) => manilaDay(match.startsAt) === day) : matchingFilters;
+  const rail = calendarDayRail(day ?? today, matchingFilters.map((match) => match.startsAt));
+  const sourceLabel = [...new Set(matchingFilters.map((match) => match.source))].sort().join(", ");
+  const current = {
+    title: titleId === "all" ? undefined : titleId,
+    status: status === "all" ? undefined : status,
+    q: q || undefined,
+    day,
+  };
   const live = matches.filter((match) => match.status === "live");
   const upcoming = matches.filter((match) => match.status === "upcoming");
   const results = matches
@@ -185,7 +252,8 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
             ],
           },
         ]}
-        current={{ title: params.title, status: params.status, q: params.q }}
+        current={current}
+        extraFilters={[{ key: "day", label: "Kickoff date" }]}
         searchPlaceholder="Search matches"
         resultLabel={
           q
@@ -193,6 +261,8 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
             : `${matches.length} fixtures in view`
         }
       />
+
+      <MatchDateRail rail={rail} current={current} today={today} sourceLabel={sourceLabel} />
 
       <div className="wrap py-12 md:py-16">
         {/* Every figure here is a count of provider rows, or the block says why not. */}

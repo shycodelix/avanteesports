@@ -20,7 +20,7 @@ const DAY = new Intl.DateTimeFormat("en-CA", {
 });
 
 /** The calendar day an instant falls on in the desk's own timezone. */
-function manilaDay(iso: string): string | undefined {
+export function manilaDay(iso: string): string | undefined {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? undefined : DAY.format(date);
 }
@@ -98,4 +98,30 @@ export function eventDayHref(startIso: string): string {
   // An unparseable date falls back to the whole calendar rather than a dead
   // link to a day view that matches nothing.
   return day ? `/events?day=${day}` : "/events";
+}
+
+/**
+ * Seven calendar dates centred on the selected day (or today). Counts and
+ * earlier/later jumps are limited to the kickoff times the caller supplied.
+ */
+export function calendarDayRail(anchor: string | undefined, startsAt: readonly string[]) {
+  const day = allowedDay(anchor);
+  if (!day) return { days: [], earlier: undefined, later: undefined };
+  const counts = new Map<string, number>();
+  for (const start of startsAt) {
+    const date = manilaDay(start);
+    if (date) counts.set(date, (counts.get(date) ?? 0) + 1);
+  }
+  const center = Date.parse(`${day}T00:00:00Z`);
+  const days: { day: string; count: number }[] = [];
+  for (let offset = -3; offset <= 3; offset += 1) {
+    const date = allowedDay(new Date(center + offset * 86_400_000).toISOString().split("T")[0]);
+    if (date) days.push({ day: date, count: counts.get(date) ?? 0 });
+  }
+  const listed = [...counts.keys()].sort();
+  return {
+    days,
+    earlier: listed.findLast((date) => date < days[0].day),
+    later: listed.find((date) => date > days[days.length - 1].day),
+  };
 }
