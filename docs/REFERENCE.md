@@ -96,3 +96,33 @@ adapts that pattern in `src/lib/match-form.ts` and `src/components/team-form.tsx
 
 This is pattern-only absorption. No Sheep Esports code, copy, logo, photography
 or data was copied, and no view counts, ratings or traits are invented.
+
+## R-153 pass (2026-12-20): match list, match detail, team presentation and form empty state
+
+Sheep's schedule/results switch and two-sided scoreboard rhythm are now carried
+through the full match flow, still pattern-only:
+
+- **Match list:** `src/app/matches/page.tsx` adds compact state tabs (`All`,
+  `Live`, `Upcoming`, `Results`) in a rounded group with a filled active state;
+  the links preserve title, search and kickoff-day filters. Result rows show a
+  relative age (`14m ago`, `3d ago`, `2w ago`) from the provider kickoff stamp,
+  and the results list enters with the existing `card-grid-motion` stagger.
+- **Match detail:** the series panel becomes a two-side scoreboard with the two
+  teams either side of the central score (or kickoff time before kickoff), recent
+  row counts per side, map scores with tabular numerals, and the existing enter
+  motion. Recent form is always rendered for both sides; when a provider window
+  has zero completed rows the form card shows a plain empty state instead of
+  disappearing or inventing a W/L chip.
+- **Team presentation:** the generic `/teams/[slug]` page now shows the form
+  strip beside the full compact form card (or its empty state) and credits only
+  providers that actually supplied rows. The dedicated `/teams/avante-esports`
+  page keeps its curated VALORANT team Form and curated results untouched.
+- **Motion:** match cards lift 2 px and form-row chevrons nudge 3 px on hover,
+  using the existing ease and duration tokens inside the existing
+  `prefers-reduced-motion: no-preference` block; no motion was removed.
+- **Zero-row rule:** the live host still has no provider keys. Counts, form rows
+  and fixture cards appear only from real provider rows; zero rows render the
+  existing match empty state and the new truthful form empty state.
+
+No Sheep Esports code, copy, logo, photography or data was copied; all rows
+come from Avante's own provider board and credits remain in-block.

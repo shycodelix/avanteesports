@@ -18,6 +18,7 @@ import { getLiveBoard, getTeamOrFallback, getTitles } from "@/lib/content";
 import { allowedDay, calendarDayRail, manilaDay } from "@/lib/event-window";
 import { formatKickoff, formatWeekday } from "@/lib/format";
 import { seriesScore } from "@/lib/match-display";
+import { relativeAge } from "@/lib/match-form";
 import type { Match } from "@/lib/types";
 
 export async function generateMetadata({
@@ -106,16 +107,58 @@ function MatchDateRail({
   );
 }
 
+function MatchStateTabs({
+  current,
+  liveCount,
+}: {
+  current: { title?: string; status?: string; q?: string; day?: string };
+  liveCount: number;
+}) {
+  const items = [
+    { key: undefined, label: "All" },
+    { key: "live" as const, label: liveCount > 0 ? `Live ${liveCount}` : "Live" },
+    { key: "upcoming" as const, label: "Upcoming" },
+    { key: "completed" as const, label: "Results" },
+  ];
+  const tabClass = "inline-flex min-h-9 items-center rounded-md px-3 text-[11px] font-medium transition-colors sm:min-h-7 sm:px-2.5";
+  return (
+    <div className="border-b border-bone/10 bg-ink">
+      <nav aria-label="Match state" className="wrap flex items-center justify-between gap-3 py-2.5">
+        <span className="text-[11px] text-bone/45">Schedule &amp; results</span>
+        <div className="inline-flex rounded-md border border-bone/15 bg-ink-2 p-0.5" role="group" aria-label="Filter matches by state">
+          {items.map((item) => {
+            const active = (current.status ?? undefined) === item.key;
+            const href = canonicalPath("/matches", { ...current, status: item.key, day: current.day });
+            return (
+              <Link
+                key={item.label}
+                prefetch={false}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`${tabClass} ${active ? "bg-bone text-ink shadow-sm" : "text-bone/60 hover:text-bone"}`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
 function ResultRow({ match }: { match: Match }) {
   const home = getTeamOrFallback(match.home.teamId, match.home.name, match.home.short, match.home.logoUrl);
   const away = getTeamOrFallback(match.away.teamId, match.away.name, match.away.short, match.away.logoUrl);
   const score = seriesScore(match);
   const title = titleById.get(match.titleId);
+  const age = relativeAge(match.startsAt);
 
   return (
     <li className="grid grid-cols-1 gap-1.5 border-b border-bone/10 py-4 transition-colors hover:bg-bone/[0.02] md:grid-cols-[92px_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-5">
       <span className="hidden text-[11px] text-bone/40 tnum md:block">
-        {formatKickoff(match.startsAt)}
+        <time dateTime={match.startsAt}>{formatKickoff(match.startsAt)}</time>
+        {age && <span className="mt-0.5 block text-[10px] text-bone/30">{age}</span>}
       </span>
       <span className="flex min-w-0 items-center gap-2.5">
         <TeamBadge team={home} size="sm" />
@@ -268,6 +311,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
       />
 
       <MatchDateRail rail={rail} current={current} today={today} sourceLabel={sourceLabel} />
+      <MatchStateTabs current={current} liveCount={live.length} />
 
       <div className="wrap py-12 md:py-16">
         {/* Every figure here is a count of provider rows, or the block says why not. */}
@@ -317,7 +361,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
               <h2 className="font-display text-xl tracking-[-0.02em]">Results</h2>
               <span className="text-[11px] text-bone/35">Newest first</span>
             </div>
-            <ul>
+            <ul className="card-grid-motion">
               {results.map((match) => (
                 <ResultRow key={match.id} match={match} />
               ))}

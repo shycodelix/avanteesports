@@ -8,7 +8,7 @@ import { FollowTeamButton } from "@/components/follow-team";
 import { MatchCard } from "@/components/match-card";
 import { PageHeader } from "@/components/page-header";
 import { TeamBadge } from "@/components/team-badge";
-import { FormPills } from "@/components/team-form";
+import { FormPills, TeamForm } from "@/components/team-form";
 import { TeamRoster } from "@/components/team-roster";
 import { TeamStaffGroups } from "@/components/team-staff";
 import { titleById } from "@/data/catalogue";
@@ -423,12 +423,15 @@ export default async function TeamPage({ params }: TeamPageProps) {
           </div>
         )}
 
-        {form.length > 0 && (
-          <div className="mt-4 max-w-2xl">
-            <FormPills teamName={view.name} results={form} />
-            <CreditLine source={formSources.join(" · ")} fetchedAt={board.generatedAt} />
+        <div className="mt-4 max-w-3xl">
+          <FormPills teamName={view.name} results={form} />
+          <div className="card-grid-motion mt-3 grid gap-3 sm:grid-cols-2">
+            <TeamForm teamName={view.name} results={form} />
           </div>
-        )}
+          {formSources.length > 0 && (
+            <CreditLine source={formSources.join(" · ")} fetchedAt={board.generatedAt} />
+          )}
+        </div>
 
         {view.players.length > 0 && (
           <section className="mt-12">

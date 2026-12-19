@@ -70,7 +70,7 @@ export function MatchCard({ match }: { match: Match }) {
   return (
     <article
       className={cn(
-        "group relative flex flex-col border bg-ink-2 p-4 transition-colors duration-300",
+        "match-card group relative flex flex-col border bg-ink-2 p-4 transition-colors duration-300",
         isLive
           ? "live-breathe border-live/35 hover:border-live/60"
           : "border-bone/10 hover:border-bone/25",

@@ -345,6 +345,27 @@ html.lenis body {
       transform: translate3d(0, 0, 0);
     }
   }
+
+  .match-card:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+
+  .match-card:hover .team-form-chevron,
+  .team-form-row:hover .team-form-chevron {
+    transform: translate3d(3px, 0, 0);
+  }
+
+  .match-scoreboard-enter {
+    animation: card-grid-enter var(--motion-grid-duration) var(--motion-enter-ease) both;
+  }
+}
+
+.match-card {
+  transition: border-color 300ms ease, transform var(--motion-grid-duration) var(--motion-enter-ease);
+}
+
+.team-form-chevron {
+  transition: transform 150ms ease;
 }
 
 /* Marquee for the live/title ticker. Duplicated track, transform-only. */

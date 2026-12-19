@@ -12,7 +12,9 @@ credits that source, quietly, in the block.**
   naming the providers it counted), and any future standings or schedule block.
 - A credit is never a claim of a partnership; it says where the numbers came
   from.
-- Sheep Esports (studied 2026-12-12 and continued 2026-12-19): layout and
-  motion patterns only, recorded in `docs/REFERENCE.md`. No Sheep code, copy,
-  logo, photography or data is included. The match and team form blocks read
-  Avante's own provider board and credit the providers in the block.
+- Sheep Esports (studied 2026-12-12, continued 2026-12-19 and 2026-12-20):
+  layout and motion patterns only, recorded in `docs/REFERENCE.md` (R-153 adds
+  the match list state tabs, match detail scoreboard, team presentation and
+  truthful form empty state). No Sheep code, copy, logo, photography or data is
+  included. Match rows and form blocks read Avante's own provider board, credit
+  the providers in the block, and render no rows when the provider returns none.
