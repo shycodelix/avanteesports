@@ -3,15 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ArticleCard } from "@/components/article-card";
+import { CreditLine } from "@/components/credit-line";
 import { FollowTeamButton } from "@/components/follow-team";
 import { MatchCard } from "@/components/match-card";
 import { PageHeader } from "@/components/page-header";
 import { TeamBadge } from "@/components/team-badge";
+import { FormPills } from "@/components/team-form";
 import { TeamRoster } from "@/components/team-roster";
 import { TeamStaffGroups } from "@/components/team-staff";
 import { titleById } from "@/data/catalogue";
 import { getArticles, getLiveBoard, getTeam } from "@/lib/content";
 import { getTeamProfile } from "@/lib/esports/web-extractors";
+import { recentForm } from "@/lib/match-form";
 import type { ExtractedPlayer, ExtractedStaff } from "@/lib/esports/web-extractors/types";
 import { profileForVlrTeam } from "@/lib/esports/web-extractors/vlr";
 import { openGraphBase } from "@/lib/site";
@@ -281,6 +284,8 @@ export default async function TeamPage({ params }: TeamPageProps) {
 
   const fixtures = [...board.live, ...board.upcoming].filter((match) => involves(match, view)).slice(0, 9);
   const results = board.results.filter((match) => involves(match, view)).slice(0, 9);
+  const form = recentForm(board.results, { id: view.slug, name: view.name }, 5);
+  const formSources = [...new Set(form.map((row) => row.source).filter(Boolean))];
   const related = (await getArticles({ titleId: view.game }))
     .filter((article) => mentions(article, view.name))
     .slice(0, 3);
@@ -415,6 +420,13 @@ export default async function TeamPage({ params }: TeamPageProps) {
                 {link.label}
               </a>
             ))}
+          </div>
+        )}
+
+        {form.length > 0 && (
+          <div className="mt-4 max-w-2xl">
+            <FormPills teamName={view.name} results={form} />
+            <CreditLine source={formSources.join(" · ")} fetchedAt={board.generatedAt} />
           </div>
         )}
 

@@ -80,3 +80,19 @@ Same block order and rhythm (12px block labels, compact rows, relative
 timestamps `14m/3d/1w`, 2–4 letter codes, tab toggle at 26px/radius 6px),
 rendered in Avante black (`#0a0c0d`) / bone (`#f1ede3`) with our display face.
 Every block goes through `RequireData`: no real rows, no block.
+
+## R-149 pass (2026-12-19): match and team form
+
+Sheep's team pages carry a form strip and compact result rows, and its match
+presentation keeps the two sides in one scoreboard rhythm. Avante Esports now
+adapts that pattern in `src/lib/match-form.ts` and `src/components/team-form.tsx`:
+
+- Match pages show both sides' last five completed provider results, newest
+  first, as W/L/– chips plus opponent, score and match link.
+- Team pages show the same derived W/L/– strip under the team header.
+- Only real completed provider rows are rendered; missing scores stay `–` and
+  never become a win or loss. The block hides when there are no rows.
+- Every form block credits the provider(s) that supplied the results.
+
+This is pattern-only absorption. No Sheep Esports code, copy, logo, photography
+or data was copied, and no view counts, ratings or traits are invented.

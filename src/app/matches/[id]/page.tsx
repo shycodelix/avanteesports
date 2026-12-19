@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CreditLine } from "@/components/credit-line";
 import { PageHeader } from "@/components/page-header";
 import { SourceCredit } from "@/components/source-credit";
 import { StatusBadge } from "@/components/status-badge";
 import { TeamBadge } from "@/components/team-badge";
+import { TeamForm } from "@/components/team-form";
 import { titleById } from "@/data/catalogue";
 import { getLiveBoard, getTeamOrFallback } from "@/lib/content";
 import { manilaDay } from "@/lib/event-window";
 import { formatKickoff } from "@/lib/format";
 import { findMatch, seriesScore } from "@/lib/match-display";
+import { recentForm } from "@/lib/match-form";
 import { canonicalPath } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +40,9 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   ] as const;
   const title = titleById.get(match.titleId);
   const scoreLabel = match.status === "upcoming" ? "Matchup" : match.source === "opendota" ? "Game result" : "Series score";
+  const homeForm = recentForm(board.results, { id: home.id, name: home.name }, 5);
+  const awayForm = recentForm(board.results, { id: away.id, name: away.name }, 5);
+  const formSources = [...new Set([...homeForm, ...awayForm].map((row) => row.source).filter(Boolean))];
   const linkClass = "inline-flex min-h-11 items-center px-1 text-[13px] text-bone/70 underline decoration-bone/25 underline-offset-4 transition-colors hover:text-bone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt active:text-cobalt";
 
   return (
@@ -91,6 +97,20 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
           {match.stream && <a href={match.stream} target="_blank" rel="noreferrer" className={`${linkClass} mt-2`}>Watch / source →</a>}
           <SourceCredit label={match.source} className="mt-3" />
         </section>
+
+        {(homeForm.length > 0 || awayForm.length > 0) && (
+          <section aria-labelledby="form-heading" className="mt-8 max-w-2xl">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="form-heading" className="font-display text-xl tracking-[-0.02em]">Recent form</h2>
+              <span className="text-[10px] text-bone/40">Last completed provider results</span>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <TeamForm teamName={home.name} results={homeForm} />
+              <TeamForm teamName={away.name} results={awayForm} />
+            </div>
+            <CreditLine source={formSources.join(" · ") || match.source} fetchedAt={board.generatedAt} />
+          </section>
+        )}
       </div>
     </>
   );
