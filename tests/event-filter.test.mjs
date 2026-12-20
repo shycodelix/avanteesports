@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+
+import { eventFilterState, filterEvents } from "../src/lib/event-filter.ts";
+
+const source = readFileSync(new URL("../src/data/culture.ts", import.meta.url), "utf8");
+const rows = source.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
+assert.ok(rows, "calendar seed is present");
+const fixture = runInNewContext(rows[1], { avanteOrganizer: null });
+const titles = ["league-of-legends", "valorant", "cs2", "rocket-league", "dota-2", "mobile-legends", "tekken-8"];
+const NOW = "2026-12-20T09:00:00Z";
+
+test("the filter uses the existing fixture data and never publishes a draft", () => {
+  const state = eventFilterState({}, titles);
+  const events = filterEvents(fixture, state, NOW);
+  assert.deepEqual(events.map((event) => event.id), [
+    "e-kespa", "e-rlcs-worlds", "e-invitational", "e-offseason", "e-craft-night",
+    "e-vct-pacific-kickoff-2027", "e-m8-knockouts", "e-blast-bounty",
+    "e-pgl-bucharest-2027", "e-iem-krakow",
+  ]);
+  assert.ok(!events.some((event) => event.draft));
+  assert.equal(events.length, fixture.filter((event) => !event.draft).length);
+});
+
+test("format and title narrow the same fixture rows and combine without losing a match", () => {
+  const cs2 = filterEvents(fixture, eventFilterState({ format: "lan", title: "cs2" }, titles), NOW);
+  assert.deepEqual(cs2.map((event) => event.id), ["e-blast-bounty", "e-pgl-bucharest-2027", "e-iem-krakow"]);
+  const hybrid = filterEvents(fixture, eventFilterState({ format: "hybrid" }, titles), NOW);
+  assert.deepEqual(hybrid.map((event) => event.id), ["e-offseason"]);
+  const valorant = filterEvents(fixture, eventFilterState({ title: "valorant" }, titles), NOW);
+  assert.deepEqual(valorant.map((event) => event.id), ["e-offseason", "e-vct-pacific-kickoff-2027"]);
+});
+
+test("unknown query values fall back to the unfiltered view, not a chip", () => {
+  const state = eventFilterState({ format: "bogus", title: "not-a-title", when: "never", day: "2027-02-29" }, titles);
+  assert.equal(state.format, "all");
+  assert.equal(state.titleId, "all");
+  assert.equal(state.when, "all");
+  assert.equal(state.day, undefined);
+  assert.equal(state.q, "");
+  assert.equal(filterEvents(fixture, state, NOW).length, 10);
+});
+
+test("a day wins over when; Manila overlap and accent-free search apply to fixture rows", () => {
+  const day = filterEvents(fixture, eventFilterState({ day: "2027-01-20", when: "month" }, titles), NOW);
+  assert.deepEqual(day.map((event) => event.id), ["e-vct-pacific-kickoff-2027", "e-blast-bounty", "e-pgl-bucharest-2027"]);
+  const krakow = filterEvents(fixture, eventFilterState({ q: "  KRAKOW   tauron " }, titles), NOW);
+  assert.deepEqual(krakow.map((event) => event.id), ["e-iem-krakow"]);
+  const nextMonth = filterEvents(fixture, eventFilterState({ when: "30d" }, titles), NOW);
+  assert.ok(nextMonth.some((event) => event.id === "e-blast-bounty"));
+  assert.ok(!nextMonth.some((event) => event.id === "e-iem-krakow"));
+  assert.ok(!nextMonth.some((event) => event.id === "e-kespa"));
+});
+
+test("the events page passes only validated values to FilterBar", () => {
+  const page = readFileSync(new URL("../src/app/events/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(page, /current=\{\{[^}]*params\.format/);
+  assert.match(page, /filterEvents\(/);
+  assert.match(page, /eventFilterState\(/);
+});

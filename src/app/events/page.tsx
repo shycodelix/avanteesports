@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { allowedValue, canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
+import { canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
 import { breadcrumbJsonLd, eventsJsonLd } from "@/lib/structured-data";
-import { EVENT_WINDOWS, allowedDay, overlapsEventWindow, spansDay } from "@/lib/event-window";
 import { formatWeekday } from "@/lib/format";
-import { eventSearchTerms, eventSearchValue, matchesEventSearch } from "@/lib/event-search";
+import { eventFilterState, filterEvents } from "@/lib/event-filter";
 
 import { EventList } from "@/components/event-list";
 import { FilterBar } from "@/components/filter-bar";
@@ -18,11 +17,12 @@ export async function generateMetadata({
   searchParams: Promise<{ day?: string; format?: string; title?: string; when?: string; q?: string }>;
 }): Promise<Metadata> {
   const params = await searchParams;
+  const state = eventFilterState(params, getTitles().map((title) => title.id));
   const canonical = canonicalPath("/events", {
-    day: allowedDay(params.day),
-    format: allowedValue(params.format, ["lan", "online", "hybrid"] as const),
-    title: allowedValue(params.title, getTitles().map((title) => title.id)),
-    when: allowedValue(params.when, EVENT_WINDOWS),
+    day: state.day,
+    format: state.format,
+    title: state.titleId,
+    when: state.when,
   });
   const card = {
     url: "/events/opengraph-image",
@@ -47,32 +47,17 @@ interface EventsPageProps {
 
 export default async function EventsPage({ searchParams }: EventsPageProps) {
   const params = await searchParams;
-  // A hand-typed or stale URL falls back to the unfiltered view rather than
-  // rendering an empty calendar that looks like a genuine empty result.
-  const format = allowedValue(params.format, ["lan", "online", "hybrid"] as const) ?? "all";
-  const titleId = allowedValue(params.title, getTitles().map((title) => title.id)) ?? "all";
-  // All relative filters in this response share one instant, interpreted in
-  // Manila by the calendar helpers, rather than a frozen editorial seed.
-  const referenceIso = new Date().toISOString();
-  const when = allowedValue(params.when, EVENT_WINDOWS) ?? "all";
-  // One day is its own view: it wins over a preset, so a shared link to a date
-  // opens on that date rather than on a window that happens to contain it.
-  const day = allowedDay(params.day);
-  // The calendar's own names, venues and cities are what a reader searches; an
-  // empty query is simply the unfiltered view.
-  const q = eventSearchValue(params.q);
-  const terms = eventSearchTerms(q);
-
   const [calendar, titles] = await Promise.all([
-    getEvents({ format, titleId }),
+    getEvents(),
     Promise.resolve(getTitles()),
   ]);
-  const events = calendar.filter((event) => {
-    if (!matchesEventSearch(event, terms)) return false;
-    return day
-      ? spansDay(event.startDate, event.endDate, day)
-      : overlapsEventWindow(event.startDate, event.endDate, referenceIso, when);
-  });
+  // A hand-typed or stale URL falls back to the unfiltered view rather than
+  // rendering an empty calendar that looks like a genuine empty result. All
+  // relative filters share one request-time instant, read in Manila.
+  const referenceIso = new Date().toISOString();
+  const state = eventFilterState(params, titles.map((title) => title.id));
+  const events = filterEvents(calendar, state, referenceIso);
+  const { day, format, titleId, when, q } = state;
 
   return (
     <>
@@ -144,7 +129,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           },
         ]}
         extraFilters={[{ key: "day", label: "Day" }]}
-        current={{ day, format: params.format, title: params.title, when: params.when, q }}
+        current={{ day, format, title: titleId, when, q }}
         searchPlaceholder="Search events"
         resultLabel={
           q

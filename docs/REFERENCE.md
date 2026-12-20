@@ -126,3 +126,16 @@ through the full match flow, still pattern-only:
 
 No Sheep Esports code, copy, logo, photography or data was copied; all rows
 come from Avante's own provider board and credits remain in-block.
+
+## R-164 pass (2026-12-20): event filter over the existing fixture data
+
+`src/lib/event-filter.ts` now holds one pure filter path for `/events`:
+`eventFilterState` validates the URL parameters against the allowed formats,
+titles, windows and Manila days, and `filterEvents` filters the existing
+`src/data/culture.ts` fixture rows (drafts never published, format and title
+intersected, day beating window, accent-free search, date-sorted). The page
+passes only those validated values to `FilterBar`, so an unknown `?format=` or
+`?title=` falls back to the full calendar instead of rendering an active chip
+with no selected option. No new provider keys or network calls were added.
+`tests/event-filter.test.mjs` proves the filter against the fixture rows and
+is part of `npm test`.
