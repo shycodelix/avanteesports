@@ -58,7 +58,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
         </nav>
       </PageHeader>
       <div className="wrap py-10">
-        <section aria-labelledby="series-heading" className="match-scoreboard-enter max-w-2xl overflow-hidden rounded-xl border border-bone/10 bg-ink-2">
+        <section aria-labelledby="series-heading" className="match-scoreboard-enter section-rise max-w-2xl overflow-hidden rounded-xl border border-bone/10 bg-ink-2">
           <div className="flex items-center justify-between gap-3 border-b border-bone/10 px-5 py-3">
             <h2 id="series-heading" className="font-display text-xl">{scoreLabel}</h2>
             <StatusBadge status={match.status} />
@@ -117,7 +117,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
           </div>
         </section>
 
-        <section aria-labelledby="form-heading" className="mt-8 max-w-2xl">
+        <section aria-labelledby="form-heading" className="section-rule section-rise section-rise-late mt-8 max-w-2xl">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="form-heading" className="font-display text-xl tracking-[-0.02em]">Recent form</h2>
             <span className="text-[10px] text-bone/40">Last completed provider results</span>
