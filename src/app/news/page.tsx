@@ -159,9 +159,13 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
           </div>
         ) : (
           <>
-            {lead && <ArticleCard article={lead} variant="lead" />}
+            {lead && (
+              <div className="section-rise">
+                <ArticleCard article={lead} variant="lead" />
+              </div>
+            )}
 
-            <div className="mt-14 grid gap-x-10 gap-y-12 lg:grid-cols-12">
+            <div className="section-rule section-rise mt-14 grid gap-x-10 gap-y-12 lg:grid-cols-12">
               <div className="lg:col-span-8">
                 <div className="mb-6 flex items-baseline justify-between gap-4 border-b border-bone/15 pb-3 lg:hidden">
                   <h2 className="font-display text-lg tracking-[-0.02em]">The feed</h2>
@@ -176,11 +180,11 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
 
               <div className="lg:col-span-4">
                 {visibleBreaking.length>0 && <BreakingRail articles={visibleBreaking} label="Breaking & latest" />}
-                {rest.length>0 && <ArticleIndex articles={rest.slice(0,5)} />}
+                {rest.length>0 && <div className="section-rise section-rise-late"><ArticleIndex articles={rest.slice(0,5)} /></div>}
               </div>
             </div>
 
-            <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5 text-[11px] text-bone/35">
+            <div className="section-rule section-rise section-rise-late mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5 text-[11px] text-bone/35">
               <span>
                 Showing {articles.length} {articles.length === 1 ? "story" : "stories"} in
                 this view

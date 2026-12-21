@@ -184,7 +184,7 @@ export default async function ArticlePage({
         <div className="lg:col-span-8">
           <div className="space-y-8">
             {article.blocks.map((block, index) => (
-              <section key={index}>
+              <section key={index} className={index === 0 ? "section-rise" : "section-rise section-rise-late"}>
                 {block.heading && (
                   <h2 className="mb-3 font-display text-2xl leading-tight tracking-[-0.03em] text-bone">
                     {block.heading}
@@ -269,7 +269,7 @@ export default async function ArticlePage({
       </div>
 
       {related.length > 0 && (
-        <section className="border-t border-bone/10 bg-ink-2">
+        <section className="section-rule section-rise border-t border-bone/10 bg-ink-2">
           <div className="wrap py-14 md:py-20">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="display-lg">Keep reading</h2>

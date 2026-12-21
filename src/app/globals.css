@@ -358,10 +358,43 @@ html.lenis body {
   .match-scoreboard-enter {
     animation: card-grid-enter var(--motion-grid-duration) var(--motion-enter-ease) both;
   }
+
+  /* R-197: section shapes between news and match blocks. Same tokens as the
+     card grid; content stays visible when motion is reduced. */
+  .section-rise {
+    animation: card-grid-enter var(--motion-grid-duration) var(--motion-enter-ease) both;
+  }
+  .section-rise-late {
+    animation-delay: var(--motion-grid-stagger);
+  }
 }
 
 .match-card {
   transition: border-color 300ms ease, transform var(--motion-grid-duration) var(--motion-enter-ease);
+}
+
+/* R-197: a hairline that draws in at the top of each newsroom/match section,
+   matching the index rules without copying any reference markup. */
+.section-rule {
+  position: relative;
+}
+.section-rule::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0));
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .section-rule::before {
+    animation: section-rule-draw 420ms var(--motion-enter-ease) both;
+    animation-delay: var(--motion-grid-stagger);
+  }
+  @keyframes section-rule-draw {
+    to { transform: scaleX(1); }
+  }
 }
 
 .team-form-chevron {
