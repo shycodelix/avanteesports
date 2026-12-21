@@ -64,6 +64,28 @@ test("organizer-verified calendar entries expose sources, not guessed ticket or 
   assert.equal(bucharest.organizer.name, "PGL");
   assert.equal(spansDay(bucharest.startDate, bucharest.endDate, "2027-01-17"), true);
   assert.equal(spansDay(bucharest.startDate, bucharest.endDate, "2027-01-16"), false);
+  const lolFinal = events.find(({ id }) => id === "e-predator-lol-2027");
+  const valorantFinal = events.find(({ id }) => id === "e-predator-valorant-2027");
+  assert.ok(lolFinal);
+  assert.ok(valorantFinal);
+  assert.equal(lolFinal.titleId, "league-of-legends");
+  assert.equal(valorantFinal.titleId, "valorant");
+  assert.equal(lolFinal.format, "lan");
+  assert.equal(valorantFinal.format, "lan");
+  assert.equal(lolFinal.venue, "Phu Tho Indoor Stadium");
+  assert.equal(valorantFinal.venue, "Phu Tho Indoor Stadium");
+  assert.equal(lolFinal.city, "Ho Chi Minh City");
+  assert.equal(lolFinal.country, "VN");
+  assert.equal(lolFinal.organizer.name, "Acer Việt Nam");
+  assert.equal(lolFinal.organizer.url, "https://www.acervietnam.com.vn/");
+  assert.equal(lolFinal.sourceUrl, "https://www.acervietnam.com.vn/predator-league");
+  assert.equal(valorantFinal.sourceUrl, "https://www.acervietnam.com.vn/predator-league");
+  assert.equal(spansDay(lolFinal.startDate, lolFinal.endDate, "2027-01-09"), true);
+  assert.equal(valorantFinal.startDate, "2027-01-10");
+  assert.equal(valorantFinal.endDate, "2027-01-10");
+  assert.equal(spansDay(valorantFinal.startDate, valorantFinal.endDate, "2027-01-10"), true);
+  assert.equal(spansDay(lolFinal.startDate, lolFinal.endDate, "2027-01-06"), false);
+  assert.equal(spansDay(valorantFinal.startDate, valorantFinal.endDate, "2027-01-07"), false);
 });
 
 test("calendar presets include events that overlap the window, not only those ending inside it", () => {

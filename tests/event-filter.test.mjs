@@ -4,6 +4,8 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 import { eventFilterState, filterEvents } from "../src/lib/event-filter.ts";
+import { eventDayHref } from "../src/lib/event-window.ts";
+import { formatDateRange } from "../src/lib/format.ts";
 
 const source = readFileSync(new URL("../src/data/culture.ts", import.meta.url), "utf8");
 const rows = source.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
@@ -53,6 +55,80 @@ test("a day wins over when; Manila overlap and accent-free search apply to fixtu
   assert.ok(nextMonth.some((event) => event.id === "e-blast-bounty"));
   assert.ok(!nextMonth.some((event) => event.id === "e-iem-krakow"));
   assert.ok(!nextMonth.some((event) => event.id === "e-kespa"));
+});
+
+test("Predator search finds both finals; title and day isolate one; LAN matches and online does not", () => {
+  const lol = fixture.find((event) => event.id === "e-predator-lol-2027");
+  const valorant = fixture.find((event) => event.id === "e-predator-valorant-2027");
+  for (const [event, titleId, day] of [
+    [lol, "league-of-legends", "2027-01-09"],
+    [valorant, "valorant", "2027-01-10"],
+  ]) {
+    assert.ok(event);
+    assert.equal(event.titleId, titleId);
+    assert.equal(event.format, "lan");
+    assert.equal(event.startDate, day);
+    assert.equal(event.endDate, day);
+    assert.equal(event.city, "Ho Chi Minh City");
+    assert.equal(event.country, "VN");
+    assert.equal(event.venue, "Phu Tho Indoor Stadium");
+    assert.equal(event.organizer.name, "Acer Việt Nam");
+    assert.equal(new URL(event.organizer.url).hostname, "www.acervietnam.com.vn");
+    assert.equal(new URL(event.sourceUrl).hostname, "www.acervietnam.com.vn");
+    assert.equal(new URL(event.sourceUrl).pathname, "/predator-league");
+    assert.equal(event.status, undefined);
+    assert.doesNotMatch(event.blurb, /Avante|sold out/i);
+  }
+  const search = filterEvents(fixture, eventFilterState({ q: "predator league" }, titles), NOW);
+  assert.deepEqual(search.map((event) => event.id), [
+    "e-predator-lol-2027",
+    "e-predator-valorant-2027",
+  ]);
+  assert.deepEqual(
+    filterEvents(fixture, eventFilterState({ title: "league-of-legends", day: "2027-01-09" }, titles), NOW).map((event) => event.id),
+    ["e-predator-lol-2027"],
+  );
+  assert.deepEqual(
+    filterEvents(fixture, eventFilterState({ title: "valorant", day: "2027-01-10" }, titles), NOW).map((event) => event.id),
+    ["e-predator-valorant-2027"],
+  );
+  for (const [title, day, expected] of [
+    ["league-of-legends", "2027-01-09", "e-predator-lol-2027"],
+    ["valorant", "2027-01-10", "e-predator-valorant-2027"],
+  ]) {
+    assert.deepEqual(
+      filterEvents(fixture, eventFilterState({ title, q: "predator" }, titles), NOW).map((event) => event.id),
+      [expected],
+    );
+    assert.deepEqual(
+      filterEvents(fixture, eventFilterState({ day, q: "predator" }, titles), NOW).map((event) => event.id),
+      [expected],
+    );
+  }
+  const lan = filterEvents(fixture, eventFilterState({ format: "lan", q: "predator" }, titles), NOW);
+  assert.deepEqual(lan.map((event) => event.id), [
+    "e-predator-lol-2027",
+    "e-predator-valorant-2027",
+  ]);
+  assert.deepEqual(
+    filterEvents(fixture, eventFilterState({ format: "online", q: "predator" }, titles), NOW),
+    [],
+  );
+  for (const day of ["2027-01-06", "2027-01-07"]) {
+    assert.deepEqual(
+      filterEvents(fixture, eventFilterState({ day }, titles), NOW),
+      [],
+      `closed group day ${day} is not a public calendar row`,
+    );
+  }
+  assert.deepEqual(
+    filterEvents(fixture, eventFilterState({ q: "phu tho" }, titles), NOW).map((event) => event.id),
+    ["e-predator-lol-2027", "e-predator-valorant-2027"],
+  );
+  assert.equal(eventDayHref(lol.startDate), "/events?day=2027-01-09");
+  assert.equal(eventDayHref(valorant.startDate), "/events?day=2027-01-10");
+  assert.equal(formatDateRange(lol.startDate, lol.endDate), "9 Jan 2027");
+  assert.equal(formatDateRange(valorant.startDate, valorant.endDate), "10 Jan 2027");
 });
 
 test("the events page passes only validated values to FilterBar", () => {
