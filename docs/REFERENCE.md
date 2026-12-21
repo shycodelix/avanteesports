@@ -139,3 +139,35 @@ passes only those validated values to `FilterBar`, so an unknown `?format=` or
 with no selected option. No new provider keys or network calls were added.
 `tests/event-filter.test.mjs` proves the filter against the fixture rows and
 is part of `npm test`.
+
+
+## R-193 pass (2026-12-21): Predator League 2027 finals
+
+Two organiser-sourced rows now sit in `src/data/culture.ts`:
+
+- `e-predator-lol-2027`: League of Legends Grand Final, 2027-01-09, Phu Tho
+  Indoor Stadium, Ho Chi Minh City, VN, LAN.
+- `e-predator-valorant-2027`: VALORANT Grand Final, 2027-01-10, same venue.
+
+Organizer and source: Acer Vietnam,
+https://www.acervietnam.com.vn/predator-league. The blurbs name the separate
+closed group stages (6 January for League of Legends, 7 January for VALORANT,
+New World Saigon, no audience). No start times, teams, stream links, ticket
+status or prize figures are invented. `tests/predator-league.test.mjs` is part
+of `npm test`.
+
+## R-193 pass (2026-12-21): compact article index rows
+
+The reference's "Recent Articles" block is title rows with a date beside them,
+not image cards. `/news` now adds `src/components/article-index.tsx` in the
+sidebar:
+
+- Hairline-separated rows: category label, title link to the local article,
+  and the publication date. Rows are real articles only.
+- `RequireData` gates the block; zero rows hides it. No view counts or ratings
+  are shown because our data has none.
+- Hover brightens the title and underlines it with the existing 200ms colour
+  transition. No motion was removed.
+
+Pattern only: no Sheep Esports code, copy, logo, photography or data was
+copied. `tests/article-index.test.mjs` is part of `npm test`.

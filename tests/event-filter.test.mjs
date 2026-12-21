@@ -17,6 +17,7 @@ test("the filter uses the existing fixture data and never publishes a draft", ()
   const events = filterEvents(fixture, state, NOW);
   assert.deepEqual(events.map((event) => event.id), [
     "e-kespa", "e-rlcs-worlds", "e-invitational", "e-offseason", "e-craft-night",
+    "e-predator-lol-2027", "e-predator-valorant-2027",
     "e-vct-pacific-kickoff-2027", "e-m8-knockouts", "e-blast-bounty",
     "e-pgl-bucharest-2027", "e-iem-krakow",
   ]);
@@ -30,7 +31,7 @@ test("format and title narrow the same fixture rows and combine without losing a
   const hybrid = filterEvents(fixture, eventFilterState({ format: "hybrid" }, titles), NOW);
   assert.deepEqual(hybrid.map((event) => event.id), ["e-offseason"]);
   const valorant = filterEvents(fixture, eventFilterState({ title: "valorant" }, titles), NOW);
-  assert.deepEqual(valorant.map((event) => event.id), ["e-offseason", "e-vct-pacific-kickoff-2027"]);
+  assert.deepEqual(valorant.map((event) => event.id), ["e-offseason", "e-predator-valorant-2027", "e-vct-pacific-kickoff-2027"]);
 });
 
 test("unknown query values fall back to the unfiltered view, not a chip", () => {
@@ -40,7 +41,7 @@ test("unknown query values fall back to the unfiltered view, not a chip", () => 
   assert.equal(state.when, "all");
   assert.equal(state.day, undefined);
   assert.equal(state.q, "");
-  assert.equal(filterEvents(fixture, state, NOW).length, 10);
+  assert.equal(filterEvents(fixture, state, NOW).length, 12);
 });
 
 test("a day wins over when; Manila overlap and accent-free search apply to fixture rows", () => {

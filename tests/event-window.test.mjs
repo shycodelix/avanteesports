@@ -27,6 +27,8 @@ test("organizer-verified calendar entries expose sources, not guessed ticket or 
   assert.equal(events.find(({ id }) => id === "e-open-day")?.draft, true);
   assert.ok(!events.some(({ id }) => ["e-lec-opening", "e-katowice"].includes(id)));
   for (const [id, start, end, host] of [
+    ["e-predator-lol-2027", "2027-01-09", "2027-01-09", "www.acervietnam.com.vn"],
+    ["e-predator-valorant-2027", "2027-01-10", "2027-01-10", "www.acervietnam.com.vn"],
     ["e-vct-pacific-kickoff-2027", "2027-01-11", "2027-01-31", "valorantesports.com"],
     ["e-m8-knockouts", "2027-01-14", "2027-01-19", "en.moonton.com"],
     ["e-blast-bounty", "2027-01-14", "2027-01-24", "blast.tv"],
