@@ -4,6 +4,8 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 import { eventFilterState, filterEvents } from "../src/lib/event-filter.ts";
+import { eventDayHref } from "../src/lib/event-window.ts";
+import { formatDateRange } from "../src/lib/format.ts";
 
 const source = readFileSync(new URL("../src/data/culture.ts", import.meta.url), "utf8");
 const rows = source.match(/export const events: EventItem\[\] = (\[[\s\S]*?\n\]);/);
@@ -17,7 +19,7 @@ test("the filter uses the existing fixture data and never publishes a draft", ()
   const events = filterEvents(fixture, state, NOW);
   assert.deepEqual(events.map((event) => event.id), [
     "e-kespa", "e-rlcs-worlds", "e-invitational", "e-offseason", "e-craft-night",
-    "e-predator-lol-finals-2027", "e-predator-valorant-finals-2027",
+    "e-predator-lol-2027", "e-predator-valorant-2027",
     "e-vct-pacific-kickoff-2027", "e-m8-knockouts", "e-blast-bounty",
     "e-pgl-bucharest-2027", "e-iem-krakow",
   ]);
@@ -31,7 +33,7 @@ test("format and title narrow the same fixture rows and combine without losing a
   const hybrid = filterEvents(fixture, eventFilterState({ format: "hybrid" }, titles), NOW);
   assert.deepEqual(hybrid.map((event) => event.id), ["e-offseason"]);
   const valorant = filterEvents(fixture, eventFilterState({ title: "valorant" }, titles), NOW);
-  assert.deepEqual(valorant.map((event) => event.id), ["e-offseason", "e-predator-valorant-finals-2027", "e-vct-pacific-kickoff-2027"]);
+  assert.deepEqual(valorant.map((event) => event.id), ["e-offseason", "e-predator-valorant-2027", "e-vct-pacific-kickoff-2027"]);
 });
 
 test("unknown query values fall back to the unfiltered view, not a chip", () => {
@@ -55,9 +57,9 @@ test("a day wins over when; Manila overlap and accent-free search apply to fixtu
   assert.ok(!nextMonth.some((event) => event.id === "e-kespa"));
 });
 
-test("Predator League finals are two one-day LAN rows from the host's own dates", () => {
-  const lol = fixture.find((event) => event.id === "e-predator-lol-finals-2027");
-  const valorant = fixture.find((event) => event.id === "e-predator-valorant-finals-2027");
+test("Predator search finds both finals; title and day isolate one; LAN matches and online does not", () => {
+  const lol = fixture.find((event) => event.id === "e-predator-lol-2027");
+  const valorant = fixture.find((event) => event.id === "e-predator-valorant-2027");
   for (const [event, titleId, day] of [
     [lol, "league-of-legends", "2027-01-09"],
     [valorant, "valorant", "2027-01-10"],
@@ -77,17 +79,40 @@ test("Predator League finals are two one-day LAN rows from the host's own dates"
     assert.equal(event.status, undefined);
     assert.doesNotMatch(event.blurb, /Avante|sold out/i);
   }
+  const search = filterEvents(fixture, eventFilterState({ q: "predator league" }, titles), NOW);
+  assert.deepEqual(search.map((event) => event.id), [
+    "e-predator-lol-2027",
+    "e-predator-valorant-2027",
+  ]);
   assert.deepEqual(
-    filterEvents(fixture, eventFilterState({ title: "league-of-legends" }, titles), NOW).map((event) => event.id),
-    ["e-kespa", "e-invitational", "e-predator-lol-finals-2027"],
+    filterEvents(fixture, eventFilterState({ title: "league-of-legends", day: "2027-01-09" }, titles), NOW).map((event) => event.id),
+    ["e-predator-lol-2027"],
   );
   assert.deepEqual(
-    filterEvents(fixture, eventFilterState({ title: "valorant" }, titles), NOW).map((event) => event.id),
-    ["e-offseason", "e-predator-valorant-finals-2027", "e-vct-pacific-kickoff-2027"],
+    filterEvents(fixture, eventFilterState({ title: "valorant", day: "2027-01-10" }, titles), NOW).map((event) => event.id),
+    ["e-predator-valorant-2027"],
   );
+  for (const [title, day, expected] of [
+    ["league-of-legends", "2027-01-09", "e-predator-lol-2027"],
+    ["valorant", "2027-01-10", "e-predator-valorant-2027"],
+  ]) {
+    assert.deepEqual(
+      filterEvents(fixture, eventFilterState({ title, q: "predator" }, titles), NOW).map((event) => event.id),
+      [expected],
+    );
+    assert.deepEqual(
+      filterEvents(fixture, eventFilterState({ day, q: "predator" }, titles), NOW).map((event) => event.id),
+      [expected],
+    );
+  }
+  const lan = filterEvents(fixture, eventFilterState({ format: "lan", q: "predator" }, titles), NOW);
+  assert.deepEqual(lan.map((event) => event.id), [
+    "e-predator-lol-2027",
+    "e-predator-valorant-2027",
+  ]);
   assert.deepEqual(
-    filterEvents(fixture, eventFilterState({ format: "lan", q: "predator league" }, titles), NOW).map((event) => event.id),
-    ["e-predator-lol-finals-2027", "e-predator-valorant-finals-2027"],
+    filterEvents(fixture, eventFilterState({ format: "online", q: "predator" }, titles), NOW),
+    [],
   );
   for (const day of ["2027-01-06", "2027-01-07"]) {
     assert.deepEqual(
@@ -97,17 +122,13 @@ test("Predator League finals are two one-day LAN rows from the host's own dates"
     );
   }
   assert.deepEqual(
-    filterEvents(fixture, eventFilterState({ day: "2027-01-09" }, titles), NOW).map((event) => event.id),
-    ["e-predator-lol-finals-2027"],
-  );
-  assert.deepEqual(
-    filterEvents(fixture, eventFilterState({ day: "2027-01-10" }, titles), NOW).map((event) => event.id),
-    ["e-predator-valorant-finals-2027"],
-  );
-  assert.deepEqual(
     filterEvents(fixture, eventFilterState({ q: "phu tho" }, titles), NOW).map((event) => event.id),
-    ["e-predator-lol-finals-2027", "e-predator-valorant-finals-2027"],
+    ["e-predator-lol-2027", "e-predator-valorant-2027"],
   );
+  assert.equal(eventDayHref(lol.startDate), "/events?day=2027-01-09");
+  assert.equal(eventDayHref(valorant.startDate), "/events?day=2027-01-10");
+  assert.equal(formatDateRange(lol.startDate, lol.endDate), "9 Jan 2027");
+  assert.equal(formatDateRange(valorant.startDate, valorant.endDate), "10 Jan 2027");
 });
 
 test("the events page passes only validated values to FilterBar", () => {

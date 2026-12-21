@@ -4,6 +4,7 @@ import Link from "next/link";
 import { allowedValue, canonicalPath, openGraphBase, twitterBase } from "@/lib/site";
 
 import { ArticleCard } from "@/components/article-card";
+import { ArticleIndex } from "@/components/article-index";
 import { BreakingRail } from "@/components/breaking-rail";
 import { FilterBar } from "@/components/filter-bar";
 import { PageHeader } from "@/components/page-header";
@@ -175,6 +176,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
 
               <div className="lg:col-span-4">
                 {visibleBreaking.length>0 && <BreakingRail articles={visibleBreaking} label="Breaking & latest" />}
+                {rest.length>0 && <ArticleIndex articles={rest.slice(0,5)} />}
               </div>
             </div>
 
