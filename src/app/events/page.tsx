@@ -143,7 +143,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
           // A day is not one of the filter groups, so it states itself here:
           // the reader followed a link to one date and should be told that the
           // rest of the calendar is hidden, with the way back.
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border border-bone/15 bg-ink-2 px-4 py-3 text-[11px] text-bone/60">
+          <div className="section-rise mb-8 flex flex-wrap items-center justify-between gap-3 border border-bone/15 bg-ink-2 px-4 py-3 text-[11px] text-bone/60">
             <span aria-live="polite">
               Only{" "}
               <span className="text-bone">{formatWeekday(day)}</span>. The rest of
@@ -163,7 +163,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
         {events.length > 0 && <EventList events={events} referenceIso={referenceIso} />}
 
         {events.length === 0 && (
-          <div className="border border-bone/15 bg-ink-2 p-8">
+          <div className="section-rule section-rise border border-bone/15 bg-ink-2 p-8">
             <h2 className="display-lg">
               {day
                 ? "Nothing on this day."

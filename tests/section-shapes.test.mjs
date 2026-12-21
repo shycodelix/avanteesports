@@ -6,6 +6,8 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const news = read("../src/app/news/page.tsx");
 const article = read("../src/app/news/[slug]/page.tsx");
 const match = read("../src/app/matches/[id]/page.tsx");
+const events = read("../src/app/events/page.tsx");
+const eventList = read("../src/components/event-list.tsx");
 const css = read("../src/app/globals.css");
 
 test("newsroom lead, feed and footer use section shapes with staggered reveal", () => {
@@ -35,4 +37,13 @@ test("section motion uses the existing tokens and stays inside the no-preference
   assert.match(block, /\.section-rule::before\s*\{[^}]*transform:\s*scaleX\(0\)/s);
   assert.match(block, /@media \(prefers-reduced-motion: no-preference\)/);
   assert.doesNotMatch(block, /animation:\s*none/);
+});
+
+test("R-203: events calendar month sections, day notice and empty state reuse the section shapes", () => {
+  assert.match(events, /className="section-rise mb-8 flex flex-wrap items-center/);
+  assert.match(events, /className="section-rule section-rise border border-bone\/15 bg-ink-2 p-8"/);
+  assert.match(eventList, /className="section-rule section-rise border-t border-bone\/10 py-10 text-sm text-bone\/45"/);
+  assert.match(eventList, /className="section-rule section-rise grid gap-4 border-t border-bone\/15 pt-6 md:grid-cols-\[150px_1fr\] md:gap-8"/);
+  assert.doesNotMatch(events + eventList, /sheepesports\.com/i, "pattern only, no reference link");
+  assert.doesNotMatch(events + eventList, /motion-grid-(duration|distance|stagger):/, "reuses existing tokens, adds none");
 });

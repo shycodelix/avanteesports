@@ -6,7 +6,7 @@ import type { EventItem } from "@/lib/types";
 export function EventList({ events, referenceIso }: { events: EventItem[]; referenceIso: string }) {
   if (events.length === 0) {
     return (
-      <p className="border-t border-bone/10 py-10 text-sm text-bone/45">
+      <p className="section-rule section-rise border-t border-bone/10 py-10 text-sm text-bone/45">
         Nothing on the calendar for this filter yet. Try another desk.
       </p>
     );
@@ -28,7 +28,7 @@ export function EventList({ events, referenceIso }: { events: EventItem[]; refer
           <section
             key={month}
             aria-labelledby={headingId}
-            className="grid gap-4 border-t border-bone/15 pt-6 md:grid-cols-[150px_1fr] md:gap-8"
+            className="section-rule section-rise grid gap-4 border-t border-bone/15 pt-6 md:grid-cols-[150px_1fr] md:gap-8"
           >
             <h2
               id={headingId}
