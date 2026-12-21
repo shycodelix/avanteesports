@@ -14,6 +14,7 @@ import { SourceCredit } from "@/components/source-credit";
 import { StatusBadge } from "@/components/status-badge";
 import { TeamBadge } from "@/components/team-badge";
 import { titleById } from "@/data/catalogue";
+import { competitionKey, competitions } from "@/lib/competition";
 import { getLiveBoard, getTeamOrFallback, getTitles } from "@/lib/content";
 import { allowedDay, calendarDayRail, manilaDay } from "@/lib/event-window";
 import { formatKickoff, formatWeekday } from "@/lib/format";
@@ -50,7 +51,7 @@ export async function generateMetadata({
 export const dynamic = "force-dynamic";
 
 interface MatchesPageProps {
-  searchParams: Promise<{ title?: string; status?: string; q?: string; day?: string | string[] }>;
+  searchParams: Promise<{ title?: string; status?: string; q?: string; day?: string | string[]; competition?: string | string[] }>;
 }
 
 function MatchDateRail({
@@ -220,9 +221,13 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
     Promise.resolve(getTitles()),
   ]);
 
-  const matchingFilters = [...board.live, ...board.upcoming, ...board.results].filter(
+  const fixtures = [...board.live, ...board.upcoming, ...board.results].filter(
+    (row) => titleId === "all" || row.titleId === titleId,
+  );
+  const { options, selected } = competitions(fixtures, params.competition);
+  const matchingFilters = fixtures.filter(
     (match) => {
-      if (titleId !== "all" && match.titleId !== titleId) return false;
+      if (selected && competitionKey(match) !== selected) return false;
       if (status !== "all" && match.status !== status) return false;
       if (!needle) return true;
       const title = titleById.get(match.titleId);
@@ -237,6 +242,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
   const current = {
     title: titleId === "all" ? undefined : titleId,
     status: status === "all" ? undefined : status,
+    competition: selected,
     q: q || undefined,
     day,
   };
@@ -301,7 +307,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
           },
         ]}
         current={current}
-        extraFilters={[{ key: "day", label: "Kickoff date" }]}
+        extraFilters={[{ key: "day", label: "Kickoff date" }, { key: "competition", label: "Competition" }]}
         searchPlaceholder="Search matches"
         resultLabel={
           q
@@ -310,12 +316,31 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
         }
       />
 
+      {options.length > 0 && (
+        <form action="/matches" method="get" className="wrap flex flex-wrap items-center gap-3 py-3">
+          {Object.entries(current).map(([key, value]) =>
+            value && key !== "competition" ? <input key={key} name={key} type="hidden" value={value} /> : null,
+          )}
+          <label htmlFor="competition" className="text-xs font-medium text-bone/80">Competition</label>
+          <select
+            id="competition" name="competition" key={selected ?? "all"} defaultValue={selected ?? ""}
+            className="min-h-11 min-w-0 max-w-full flex-1 rounded border border-bone/30 bg-ink-2 px-3 text-sm text-bone focus-visible:outline-2 focus-visible:outline-cobalt md:max-w-md"
+          >
+            <option value="">All competitions</option>
+            {options.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <button className="min-h-11 rounded bg-bone px-4 text-sm text-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-cobalt active:opacity-80">
+            Apply
+          </button>
+        </form>
+      )}
+
       <MatchDateRail rail={rail} current={current} today={today} sourceLabel={sourceLabel} />
       <MatchStateTabs current={current} liveCount={live.length} />
 
       <div className="wrap py-12 md:py-16">
         {/* Every figure here is a count of provider rows, or the block says why not. */}
-        <LiveStats board={board} className="mb-12" />
+        {!selected && <LiveStats board={board} className="mb-12" />}
 
         {matches.length === 0 && <EmptyState />}
 
