@@ -22,6 +22,7 @@ export interface ProviderHealth {
 
 export interface BoardMatch extends Match {
   source: ProviderId;
+  competitionId?: string;
 }
 
 export interface LiveBoard {

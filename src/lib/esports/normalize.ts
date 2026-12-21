@@ -1,5 +1,6 @@
+import { competitionId } from "../competition.ts";
 import type { MatchStatus, TitleId, Tournament } from "@/lib/types";
-import { pandaScoreTitleId } from "./games";
+import { pandaScoreTitleId } from "./games.ts";
 import type { BoardMatch, ProviderId } from "./types";
 
 /**
@@ -186,6 +187,7 @@ export function mapPandaScoreMatch(raw: unknown, fallbackTitleId?: TitleId): Boa
       id: `ps-${id}`,
       titleId,
       leagueId: slugId("ps-league", leagueName),
+      competitionId: competitionId(tournament?.id),
       tournamentId: idString(tournament?.id)
         ? `ps-${idString(tournament?.id)}`
         : undefined,
@@ -260,6 +262,7 @@ export function mapOpenDotaMatch(raw: unknown): BoardMatch | null {
       id: `od-${matchId}`,
       titleId: "dota-2",
       leagueId: slugId("od-league", leagueName),
+      competitionId: competitionId(root.leagueid),
       tournament: leagueName,
       stage: bestOf === 1 ? "Best of 1" : `Best of ${bestOf}`,
       status: finished ? "completed" : "live",
