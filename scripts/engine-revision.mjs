@@ -62,19 +62,27 @@ export async function newestGreen(token = "") {
   return chooseRun(listing);
 }
 
-async function request(path, token) {
-  const response = await fetch(`${API}${path}`, {
-    headers: {
-      accept: "application/vnd.github+json",
-      "x-github-api-version": "2022-11-28",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  const text = await response.text();
-  if (!response.ok) {
-    throw new Error(`${path} answered ${response.status}: ${text.trim().slice(0, 200)}`);
+async function request(path, token, attempts = 4) {
+  const headers = {
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+    ...(token ? { authorization: `Bearer ${token}` } : {}),
+  };
+  let last = "";
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const response = await fetch(`${API}${path}`, { headers });
+    const text = await response.text();
+    if (response.ok) return JSON.parse(text);
+    last = `${path} answered ${response.status}: ${text.trim().slice(0, 200)}`;
+    // The public run list shares a small per-address quota and can answer 403
+    // or 429 briefly; wait and ask again before treating it as failure.
+    const rateLimited = response.status === 429 || (response.status === 403 && /rate limit/i.test(text));
+    if (!rateLimited || attempt === attempts) break;
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt * 1500;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 15000)));
   }
-  return JSON.parse(text);
+  throw new Error(last);
 }
 
 const isMain = process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url);
