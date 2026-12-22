@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { formatRelAge } from "@avante/feed";
 import { RequireData } from "@/components/require-data";
+import { LeagueStrip } from "@/components/league-strip";
 import { CreditLine } from "@/components/credit-line";
 import { Pubmat } from "@/components/pubmat";
 import { Reveal } from "@/components/reveal";
@@ -22,25 +23,6 @@ const toggle = (active: boolean) =>
 function teamFor(m: BoardMatch, side: "home" | "away") {
   const entry = m[side];
   return getTeamOrFallback(entry.teamId, entry.name, entry.short, entry.logoUrl);
-}
-
-/** PandaScore tournament names arrive as slugs (`cs-go-united21-…`); the same
- *  words, readable. `short` carries the slug there, so it is never the title.
- *  When the name is only a stage word ("Playoffs"), the league it belongs to
- *  is named by `leagueId` — shown prettified, minus its `ps-league-` prefix. */
-function prettifySlug(value: string): string {
-  return value
-    .split("-")
-    .filter(Boolean)
-    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
-    .join(" ");
-}
-
-const STAGE_WORDS = new Set(["playoffs", "group", "play-in", "regular-season", "knockout", "quarterfinals", "semifinals", "final"]);
-
-function leagueTitle(league: Tournament): string {
-  if (!STAGE_WORDS.has(league.name.trim().toLowerCase())) return prettifySlug(league.name);
-  return prettifySlug(league.leagueId.replace(/^ps-league-/, ""));
 }
 
 function MatchCardRow({ m }: { m: BoardMatch }) {
@@ -383,34 +365,7 @@ export function HubHome({
         </section>
       )}
 
-      {/* Leagues — real tournaments only. */}
-      {leagues.length > 0 && (
-        <section className="wrap py-8" aria-label="Leagues">
-          <Reveal>
-            <h2 className={`${label} mb-3 px-1`}>Leagues</h2>
-            <ul className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {leagues.slice(0, 9).map((league) => (
-                <li key={league.id} className="min-w-0">
-                  <Link
-                    href="/leagues"
-                    className="flex min-h-[64px] min-w-0 items-center gap-3 rounded-lg border border-bone/10 bg-ink-2 px-3 py-2.5 transition-colors duration-150 hover:bg-bone/[0.04]"
-                  >
-                    <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded bg-bone/[0.06] text-[9px] font-bold text-bone/60" aria-hidden>
-                      {leagueTitle(league).split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium text-bone">{leagueTitle(league)}</span>
-                      <span className="block truncate text-[12px] text-bone/45">
-                        {league.stage ?? (STAGE_WORDS.has(league.name.trim().toLowerCase()) ? prettifySlug(league.name) : league.status)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Reveal>
-        </section>
-      )}
+      <LeagueStrip leagues={leagues} />
 
       {/* Top performance — real records only; no rating or K/D/A is supplied by our feeds. */}
       {topTeams.length > 0 && (
