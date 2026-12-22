@@ -21,3 +21,9 @@ Dexerto / Dot Esports RSS
   article and a per-outlet credit line. Full text is never republished here.
 
 All other site content is Avante's own.
+
+@sinresorhus/transliterate 3.1.0 (vendor/transliterate)
+  MIT. Copyright Sindre Sorhus. Whole repository pinned at
+  a35dc7a99c6ee7e1e3e14aa1e0f06bd059ad1290; see vendor/transliterate/license
+  and vendor/transliterate/AVANTE-PROVENANCE.md. Used to fold accents in event
+  search. No file from it is copied into the site source.

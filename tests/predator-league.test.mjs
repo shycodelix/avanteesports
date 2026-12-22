@@ -26,7 +26,7 @@ test("R-193: Predator League 2027 finals use organizer-sourced dates only", () =
     assert.equal(event.city, "Ho Chi Minh City");
     assert.equal(event.country, "VN");
     assert.equal(event.venue, "Phu Tho Indoor Stadium");
-    assert.equal(event.organizer?.name, "Acer Vietnam");
+    assert.equal(event.organizer?.name, "Acer Việt Nam"); // official source title: https://www.acervietnam.com.vn/predator-league
     assert.equal(new URL(event.organizer.url).hostname, "www.acervietnam.com.vn");
     assert.equal(event.sourceUrl, "https://www.acervietnam.com.vn/predator-league");
     assert.equal(event.draft, undefined);

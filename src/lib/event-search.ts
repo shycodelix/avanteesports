@@ -6,8 +6,11 @@ type SearchableEvent = {
   blurb: string;
 };
 
-const normalize = (value: string) =>
-  value.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase();
+// R-239: whole MIT transliterate part in vendor/transliterate. It folds
+// Vietnamese marks and non-decomposing Latin letters (Ł, ø, ß) alike.
+import transliterate from "../../vendor/transliterate/index.js";
+
+const normalize = (value: string) => transliterate(String(value ?? "")).toLowerCase();
 
 export function eventSearchValue(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, 120) : "";
