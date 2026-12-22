@@ -175,3 +175,5 @@ copied. `tests/article-index.test.mjs` is part of `npm test`.
 ## R-267 pass (2026-12-23 01:31 Manila): league label strip
 
 The home Leagues block now uses a horizontal scroll strip of league labels with split stage pills, adapted from Sheep Esports' league label row pattern only. `src/lib/esports/league-strip.ts` reduces real `Tournament` rows to `{ id, title, stage, initials, href }`; `src/components/league-strip.tsx` renders them with existing bone/ink tokens, 44 px targets and the existing 150 ms colour transition. Empty or unnamed provider rows are dropped and zero rows hide the block. No view counts, ratings, ranks or other numbers are invented; no Sheep Esports code, copy, logo, photography or data was copied. `tests/league-strip.test.mjs` is part of `npm test`.
+
+- R-267 engine pin: consumers moved to `603a4bd9aa80a3e8c2deeaa9d7155c203a5f9d6a` after Avante Engine run `51141079228` passed; the league strip remains fixture-only and tests 2/2.
