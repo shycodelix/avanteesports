@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatRelAge } from "@avante/feed";
 import { RequireData } from "@/components/require-data";
 import { LeagueStrip } from "@/components/league-strip";
+import { MatchdayRail } from "@/components/matchday-rail";
 import { CreditLine } from "@/components/credit-line";
 import { Pubmat } from "@/components/pubmat";
 import { Reveal } from "@/components/reveal";
@@ -281,6 +282,8 @@ export function HubHome({
           </Reveal>
         </section>
       )}
+
+      <MatchdayRail matches={schedule} />
 
       <RequireData items={live.map((m) => ({ sourceUrl: m.stream ?? "https://avanteesports.vercel.app/matches", fetchedAt }))} kind="liveMatch">
         <section className="wrap py-4" aria-label="Live now">
