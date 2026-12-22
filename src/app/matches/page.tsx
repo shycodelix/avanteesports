@@ -18,6 +18,7 @@ import { competitionKey, competitions } from "@/lib/competition";
 import { getLiveBoard, getTeamOrFallback, getTitles } from "@/lib/content";
 import { allowedDay, calendarDayRail, manilaDay } from "@/lib/event-window";
 import { formatKickoff, formatWeekday } from "@/lib/format";
+import { filterMatchCenter, matchCenterBuckets, matchCenterCounts } from "@/lib/match-center";
 import { seriesScore } from "@/lib/match-display";
 import { relativeAge } from "@/lib/match-form";
 import type { Match } from "@/lib/types";
@@ -225,17 +226,23 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
     (row) => titleId === "all" || row.titleId === titleId,
   );
   const { options, selected } = competitions(fixtures, params.competition);
-  const matchingFilters = fixtures.filter(
-    (match) => {
-      if (selected && competitionKey(match) !== selected) return false;
-      if (status !== "all" && match.status !== status) return false;
-      if (!needle) return true;
+  const preFiltered = fixtures.filter((match) => !selected || competitionKey(match) === selected);
+  const center = filterMatchCenter(matchCenterBuckets(preFiltered), {
+    query: needle,
+    haystack: (match) => {
       const title = titleById.get(match.titleId);
-      return `${match.home.name} ${match.away.name} ${match.tournament} ${title?.short ?? ""} ${title?.name ?? ""}`
-        .toLowerCase()
-        .includes(needle);
+      return `${match.home.name} ${match.away.name} ${match.tournament} ${title?.short ?? ""} ${title?.name ?? ""}`;
     },
-  );
+  });
+  const statusCenter =
+    status === "all"
+      ? center
+      : {
+          live: status === "live" ? center.live : [],
+          upcoming: status === "upcoming" ? center.upcoming : [],
+          completed: status === "completed" ? center.completed : [],
+        };
+  const matchingFilters = [...statusCenter.live, ...statusCenter.upcoming, ...statusCenter.completed];
   const matches = day ? matchingFilters.filter((match) => manilaDay(match.startsAt) === day) : matchingFilters;
   const rail = calendarDayRail(day ?? today, matchingFilters.map((match) => match.startsAt));
   const sourceLabel = [...new Set(matchingFilters.map((match) => match.source))].sort().join(", ");
@@ -246,11 +253,13 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
     q: q || undefined,
     day,
   };
-  const live = matches.filter((match) => match.status === "live");
-  const upcoming = matches.filter((match) => match.status === "upcoming");
-  const results = matches
-    .filter((match) => match.status === "completed")
+  const matchCenter = matchCenterBuckets(matches);
+  const live = matchCenter.live;
+  const upcoming = matchCenter.upcoming;
+  const results = matchCenter.completed
+    .slice()
     .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));
+  const counts = matchCenterCounts({ live, upcoming, completed: results });
   const filtered = status !== "all";
 
   return (
@@ -278,7 +287,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
         description="Live scores, upcoming fixtures and recent results from connected providers. Coverage varies by title; times are shown in PHT."
         meta={[
           { label: "Live", value: String(live.length) },
-          { label: "Fixtures", value: String(matches.length) },
+          { label: "Fixtures", value: String(counts.total) },
         ]}
       >
         <DataFreshness board={board} className="mt-6" />

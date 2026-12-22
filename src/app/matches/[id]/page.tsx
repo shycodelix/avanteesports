@@ -12,6 +12,7 @@ import { titleById } from "@/data/catalogue";
 import { getLiveBoard, getTeamOrFallback } from "@/lib/content";
 import { manilaDay } from "@/lib/event-window";
 import { formatKickoff } from "@/lib/format";
+import { matchCenterBuckets, matchCenterCounts } from "@/lib/match-center";
 import { findMatch, seriesScore } from "@/lib/match-display";
 import { recentForm } from "@/lib/match-form";
 import { canonicalPath } from "@/lib/site";
@@ -34,6 +35,8 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   const kickoffDay = manilaDay(match.startsAt);
   const calendarHref = canonicalPath("/matches", { title: match.titleId, day: kickoffDay });
   const score = seriesScore(match);
+  const boardCenter = matchCenterBuckets([...board.live, ...board.upcoming, ...board.results]);
+  const boardCounts = matchCenterCounts(boardCenter);
   const sideRows = [
     { key: "home", team: home, points: score.home },
     { key: "away", team: away, points: score.away },
@@ -116,6 +119,19 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
             <SourceCredit label={match.source} className="mt-3" />
           </div>
         </section>
+
+        <nav aria-label="Match centre sections" className="section-rule mt-4 flex max-w-2xl flex-wrap gap-x-4 gap-y-2 py-3 text-[12px] text-bone/65">
+          {boardCounts.sections.map((section) => (
+            <Link
+              key={section.id}
+              prefetch={false}
+              href={canonicalPath("/matches", { status: section.id })}
+              className={`${linkClass} px-0`}
+            >
+              {section.id === "live" ? "Live" : section.id === "upcoming" ? "Upcoming" : "Results"} {section.count}
+            </Link>
+          ))}
+        </nav>
 
         <section aria-labelledby="form-heading" className="section-rule section-rise section-rise-late mt-8 max-w-2xl">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
