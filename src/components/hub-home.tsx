@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatRelAge } from "@avante/feed";
 import { RequireData } from "@/components/require-data";
 import { LeagueStrip } from "@/components/league-strip";
+import { TournamentFacts } from "@/components/tournament-facts";
 import { MatchdayRail } from "@/components/matchday-rail";
 import { CreditLine } from "@/components/credit-line";
 import { Pubmat } from "@/components/pubmat";
@@ -367,6 +368,8 @@ export function HubHome({
           </Reveal>
         </section>
       )}
+
+      <TournamentFacts leagues={leagues} />
 
       <LeagueStrip leagues={leagues} />
 
