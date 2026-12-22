@@ -62,6 +62,9 @@ const config = [
       // It names its WebAssembly instance `module`, which is the engine's
       // convention and trips a rule meant for app code.
       "packages/avante-embedded/**",
+      // Whole vendored source trees are kept verbatim with their upstream
+      // licence and provenance; linting them reports rules from other configs.
+      "vendor/**",
     ],
   },
 ];
