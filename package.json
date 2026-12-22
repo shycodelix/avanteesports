@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test tests/web-extractors.test.mjs && node --test tests/chiro-provider.test.mjs && node --test tests/require-data.test.mjs && node --test tests/r013-images.test.mjs && node --test tests/event-window.test.mjs && node --test tests/event-filter.test.mjs tests/predator-league.test.mjs tests/competition.test.mjs && node --test tests/news-sourcing.test.mjs tests/publisher-links.test.mjs tests/article-index.test.mjs tests/match-display.test.mjs tests/team-form.test.mjs tests/section-shapes.test.mjs",
+    "test": "node --test tests/web-extractors.test.mjs && node --test tests/chiro-provider.test.mjs && node --test tests/require-data.test.mjs && node --test tests/r013-images.test.mjs && node --test tests/event-window.test.mjs && node --test tests/event-filter.test.mjs tests/predator-league.test.mjs tests/competition.test.mjs && node --test tests/news-sourcing.test.mjs tests/publisher-links.test.mjs tests/article-index.test.mjs tests/match-display.test.mjs tests/match-center.test.mjs tests/team-form.test.mjs tests/section-shapes.test.mjs",
     "check:datasources": "node scripts/check-datasources.mjs",
     "test:pins": "node --test tests/check-engine-pin.test.mjs tests/engine-revision.test.mjs tests/engine-pin.test.mjs",
     "typecheck": "tsc --noEmit",
