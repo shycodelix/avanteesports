@@ -90,3 +90,19 @@ test("team record strip filters by supplied title id without changing supplied c
   assert.equal(teamRecordRows(FIXTURE, 1, "cs2").length, 1, "title filter and limit combine");
   assert.equal(teamRecordRows(FIXTURE, 6, "dota2 ").length, 1, "trailing padding is trimmed");
 });
+
+test("team record strip labels a supplied title filter and keeps supplied fixture counts", () => {
+  const board = read("../src/components/team-record-strip.tsx");
+  assert.match(board, /const label = typeof titleId === "string" \? titleId\.trim\(\) : "";/);
+  assert.match(board, /const heading = label \? \`Team records — \${label}\` : "Team records";/);
+  assert.match(board, /const regionLabel = label \? \`Team records for \${label}\` : "Team records";/);
+  assert.match(board, /aria-label={regionLabel}/);
+  assert.match(board, />{heading}<\/h2>/);
+  assert.match(board, /const rows = teamRecordRows\(records, limit, titleId\);/);
+  assert.doesNotMatch(board.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "heading only, no invented metric");
+  const rows = teamRecordRows(FIXTURE, 6, "dota2");
+  assert.equal(rows.length, 1, "fixture filter still returns one supplied row");
+  assert.equal(rows[0].wins, 12);
+  assert.equal(rows[0].losses, 5);
+  assert.equal(rows[0].played, 17);
+});

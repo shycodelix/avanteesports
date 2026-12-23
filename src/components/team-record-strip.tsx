@@ -12,11 +12,14 @@ import type { TeamRecord } from "@/lib/types";
 export function TeamRecordStrip({ records, limit, titleId }: { records: TeamRecord[]; limit?: number; titleId?: string }) {
   const rows = teamRecordRows(records, limit, titleId);
   if (rows.length === 0) return null;
+  const label = typeof titleId === "string" ? titleId.trim() : "";
+  const heading = label ? `Team records — ${label}` : "Team records";
+  const regionLabel = label ? `Team records for ${label}` : "Team records";
   return (
-    <section className="wrap py-4" aria-label="Team records">
+    <section className="wrap py-4" aria-label={regionLabel}>
       <Reveal>
         <div className="mb-3 flex items-baseline justify-between gap-4 px-1">
-          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">Team records</h2>
+          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">{heading}</h2>
         </div>
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Team records rows">
           {rows.map((row) => (
