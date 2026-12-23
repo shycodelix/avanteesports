@@ -106,3 +106,27 @@ test("team record strip labels a supplied title filter and keeps supplied fixtur
   assert.equal(rows[0].losses, 5);
   assert.equal(rows[0].played, 17);
 });
+
+test("team record strip filters by supplied team id without changing supplied counts", () => {
+  const vitality = teamRecordRows(FIXTURE, 6, "", "vitality");
+  assert.equal(vitality.length, 1, "only the supplied vitality row remains");
+  assert.deepEqual(vitality[0], {
+    id: "cs2:vitality",
+    titleId: "cs2",
+    name: "Vitality",
+    wins: 7,
+    losses: 3,
+    played: 10,
+    href: "/teams/vitality",
+  });
+  const spirit = teamRecordRows(FIXTURE, 6, "", "  team-spirit ");
+  assert.equal(spirit.length, 1, "padded team id is trimmed and matches the supplied row");
+  assert.equal(spirit[0].wins, 12);
+  assert.equal(teamRecordRows(FIXTURE, 6, "", "unknown").length, 0, "unknown team yields no row");
+  assert.equal(teamRecordRows(FIXTURE, 6, "dota2", "vitality").length, 0, "team and title filters combine");
+  assert.equal(teamRecordRows(FIXTURE, 1, "", "vitality").length, 1, "team filter and limit combine");
+  const board = read("../src/components/team-record-strip.tsx");
+  assert.match(board, /teamId\?: string/);
+  assert.match(board, /const scopedRows = typeof teamId === "string" && teamId\.trim\(\) \? teamRecordRows\(records, limit, titleId, teamId\) : rows;/);
+  assert.doesNotMatch(board.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "team filter adds no invented metric");
+});

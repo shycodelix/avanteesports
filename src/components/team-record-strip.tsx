@@ -9,9 +9,11 @@ import type { TeamRecord } from "@/lib/types";
  * copied as supplied; no percentage, rating or derived number is added. Zero
  * rows hide the block.
  */
-export function TeamRecordStrip({ records, limit, titleId }: { records: TeamRecord[]; limit?: number; titleId?: string }) {
+export function TeamRecordStrip({ records, limit, titleId, teamId }: { records: TeamRecord[]; limit?: number; titleId?: string; teamId?: string }) {
   const rows = teamRecordRows(records, limit, titleId);
   if (rows.length === 0) return null;
+  const scopedRows = typeof teamId === "string" && teamId.trim() ? teamRecordRows(records, limit, titleId, teamId) : rows;
+  if (scopedRows.length === 0) return null;
   const label = typeof titleId === "string" ? titleId.trim() : "";
   const heading = label ? `Team records — ${label}` : "Team records";
   const regionLabel = label ? `Team records for ${label}` : "Team records";
@@ -22,7 +24,7 @@ export function TeamRecordStrip({ records, limit, titleId }: { records: TeamReco
           <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">{heading}</h2>
         </div>
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Team records rows">
-          {rows.map((row) => (
+          {scopedRows.map((row) => (
             <li key={row.id} className="min-w-0 rounded-lg border border-bone/10 bg-ink-2">
               <Link
                 href={row.href}

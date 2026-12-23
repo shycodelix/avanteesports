@@ -24,20 +24,22 @@ function count(value: unknown): value is number {
  * with no team id, no name, missing or non-integer counts, or a repeated
  * provider/team key are dropped, and zero rows hide.
  */
-export function teamRecordRows(records: TeamRecord[], limit = 6, titleId = ""): TeamRecordRow[] {
+export function teamRecordRows(records: TeamRecord[], limit = 6, titleId = "", teamId = ""): TeamRecordRow[] {
   const max = Number.isInteger(limit) ? Math.min(12, Math.max(1, limit)) : 6;
   const wantedTitle = clean(titleId);
+  const wantedTeam = clean(teamId);
   const seen = new Set<string>();
   const rows: TeamRecordRow[] = [];
   for (const record of Array.isArray(records) ? records : []) {
     if (!record || typeof record !== "object") continue;
-    const teamId = clean(record.teamId);
+    const suppliedTeam = clean(record.teamId);
     const name = clean(record.name);
-    if (!teamId || !name) continue;
+    if (!suppliedTeam || !name) continue;
     if (!count(record.wins) || !count(record.losses) || !count(record.played)) continue;
     const rowTitle = clean(record.titleId);
     if (wantedTitle && rowTitle !== wantedTitle) continue;
-    const key = `${rowTitle}:${teamId}`;
+    if (wantedTeam && suppliedTeam !== wantedTeam) continue;
+    const key = `${rowTitle}:${suppliedTeam}`;
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push({
@@ -47,7 +49,7 @@ export function teamRecordRows(records: TeamRecord[], limit = 6, titleId = ""): 
       wins: record.wins,
       losses: record.losses,
       played: record.played,
-      href: `/teams/${encodeURIComponent(teamId)}`,
+      href: `/teams/${encodeURIComponent(suppliedTeam)}`,
     });
     if (rows.length >= max) break;
   }
