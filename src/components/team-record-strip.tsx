@@ -15,8 +15,10 @@ export function TeamRecordStrip({ records, limit, titleId, teamId }: { records: 
   const scopedRows = typeof teamId === "string" && teamId.trim() ? teamRecordRows(records, limit, titleId, teamId) : rows;
   if (scopedRows.length === 0) return null;
   const label = typeof titleId === "string" ? titleId.trim() : "";
-  const heading = label ? `Team records — ${label}` : "Team records";
-  const regionLabel = label ? `Team records for ${label}` : "Team records";
+  const teamLabel = typeof teamId === "string" && teamId.trim() ? scopedRows[0].name : "";
+  const scope = [label, teamLabel].filter(Boolean).join(" · ");
+  const heading = scope ? `Team records — ${scope}` : "Team records";
+  const regionLabel = scope ? `Team records for ${scope}` : "Team records";
   return (
     <section className="wrap py-4" aria-label={regionLabel}>
       <Reveal>

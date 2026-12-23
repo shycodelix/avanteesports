@@ -94,8 +94,8 @@ test("team record strip filters by supplied title id without changing supplied c
 test("team record strip labels a supplied title filter and keeps supplied fixture counts", () => {
   const board = read("../src/components/team-record-strip.tsx");
   assert.match(board, /const label = typeof titleId === "string" \? titleId\.trim\(\) : "";/);
-  assert.match(board, /const heading = label \? \`Team records — \${label}\` : "Team records";/);
-  assert.match(board, /const regionLabel = label \? \`Team records for \${label}\` : "Team records";/);
+  assert.match(board, /const heading = scope \? \`Team records — \${scope}\` : "Team records";/);
+  assert.match(board, /const regionLabel = scope \? \`Team records for \${scope}\` : "Team records";/);
   assert.match(board, /aria-label={regionLabel}/);
   assert.match(board, />{heading}<\/h2>/);
   assert.match(board, /const rows = teamRecordRows\(records, limit, titleId\);/);
@@ -129,4 +129,19 @@ test("team record strip filters by supplied team id without changing supplied co
   assert.match(board, /teamId\?: string/);
   assert.match(board, /const scopedRows = typeof teamId === "string" && teamId\.trim\(\) \? teamRecordRows\(records, limit, titleId, teamId\) : rows;/);
   assert.doesNotMatch(board.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "team filter adds no invented metric");
+});
+
+test("team record strip labels a supplied team filter with the supplied row name", () => {
+  const board = read("../src/components/team-record-strip.tsx");
+  assert.match(board, /const teamLabel = typeof teamId === "string" && teamId\.trim\(\) \? scopedRows\[0\]\.name : "";/);
+  assert.match(board, /const scope = \[label, teamLabel\]\.filter\(Boolean\)\.join\(" · "\);/);
+  assert.match(board, /const heading = scope \? `Team records — \$\{scope\}` : "Team records";/);
+  assert.match(board, /const regionLabel = scope \? `Team records for \$\{scope\}` : "Team records";/);
+  assert.ok(!/scope.*(?:wins|losses|played|percent|average|rating)/i.test(board.replace(/\/\*[\s\S]*?\*\//g, "")), "team label uses supplied text only");
+  const rows = teamRecordRows(FIXTURE, 6, "", "vitality");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, "Vitality");
+  assert.equal(rows[0].wins, 7);
+  assert.equal(rows[0].losses, 3);
+  assert.equal(rows[0].played, 10);
 });
