@@ -24,8 +24,9 @@ function count(value: unknown): value is number {
  * with no team id, no name, missing or non-integer counts, or a repeated
  * provider/team key are dropped, and zero rows hide.
  */
-export function teamRecordRows(records: TeamRecord[], limit = 6): TeamRecordRow[] {
+export function teamRecordRows(records: TeamRecord[], limit = 6, titleId = ""): TeamRecordRow[] {
   const max = Number.isInteger(limit) ? Math.min(12, Math.max(1, limit)) : 6;
+  const wantedTitle = clean(titleId);
   const seen = new Set<string>();
   const rows: TeamRecordRow[] = [];
   for (const record of Array.isArray(records) ? records : []) {
@@ -34,13 +35,14 @@ export function teamRecordRows(records: TeamRecord[], limit = 6): TeamRecordRow[
     const name = clean(record.name);
     if (!teamId || !name) continue;
     if (!count(record.wins) || !count(record.losses) || !count(record.played)) continue;
-    const titleId = clean(record.titleId);
-    const key = `${titleId}:${teamId}`;
+    const rowTitle = clean(record.titleId);
+    if (wantedTitle && rowTitle !== wantedTitle) continue;
+    const key = `${rowTitle}:${teamId}`;
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push({
       id: key,
-      titleId,
+      titleId: rowTitle,
       name,
       wins: record.wins,
       losses: record.losses,

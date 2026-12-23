@@ -9,8 +9,8 @@ import type { TeamRecord } from "@/lib/types";
  * copied as supplied; no percentage, rating or derived number is added. Zero
  * rows hide the block.
  */
-export function TeamRecordStrip({ records, limit }: { records: TeamRecord[]; limit?: number }) {
-  const rows = teamRecordRows(records, limit);
+export function TeamRecordStrip({ records, limit, titleId }: { records: TeamRecord[]; limit?: number; titleId?: string }) {
+  const rows = teamRecordRows(records, limit, titleId);
   if (rows.length === 0) return null;
   return (
     <section className="wrap py-4" aria-label="Team records">

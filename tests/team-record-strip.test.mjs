@@ -45,7 +45,7 @@ test("home uses the team record component, hides zero rows and passes real board
   assert.match(home, /import \{ TeamRecordStrip \} from "@\/components\/team-record-strip";/);
   assert.match(home, /<TeamRecordStrip records=\{teamRecords\} \/>/);
   assert.match(page, /teamRecords=\{board\.teamRecords\}/);
-  assert.match(board, /const rows = teamRecordRows\(records, limit\);/);
+  assert.match(board, /const rows = teamRecordRows\(records, limit, titleId\);/);
   assert.match(board, /limit\?: number/);
   assert.match(board, /if \(rows\.length === 0\) return null;/);
   assert.match(board, /min-h-\[44px\]/);
@@ -67,4 +67,26 @@ test("team record strip honours a fixture limit using only supplied counts", () 
     href: "/teams/team-spirit",
   });
   assert.equal(teamRecordRows(FIXTURE, 0).length, 1, "bad limit falls back to one row minimum");
+});
+
+test("team record strip filters by supplied title id without changing supplied counts", () => {
+  const dota = teamRecordRows(FIXTURE, 6, "dota2");
+  assert.equal(dota.length, 1, "only the supplied dota2 row remains");
+  assert.deepEqual(dota[0], {
+    id: "dota2:team-spirit",
+    titleId: "dota2",
+    name: "Team Spirit",
+    wins: 12,
+    losses: 5,
+    played: 17,
+    href: "/teams/team-spirit",
+  });
+  const cs2 = teamRecordRows(FIXTURE, 6, "  cs2 ");
+  assert.equal(cs2.length, 1, "padded title id is trimmed and matches the cs2 row");
+  assert.equal(cs2[0].wins, 7);
+  assert.equal(cs2[0].losses, 3);
+  assert.equal(cs2[0].played, 10);
+  assert.equal(teamRecordRows(FIXTURE, 6, "lol").length, 0, "unknown title yields no row");
+  assert.equal(teamRecordRows(FIXTURE, 1, "cs2").length, 1, "title filter and limit combine");
+  assert.equal(teamRecordRows(FIXTURE, 6, "dota2 ").length, 1, "trailing padding is trimmed");
 });
