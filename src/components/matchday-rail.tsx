@@ -8,8 +8,8 @@ import type { BoardMatch } from "@/lib/esports/types";
  * with the real kickoff time and side names. Pattern only; zero rows hide the
  * block. No count, rating or view number is invented.
  */
-export function MatchdayRail({ matches, tournament }: { matches: BoardMatch[]; tournament?: string }) {
-  const rows = matchdayRows(matches, 4, tournament);
+export function MatchdayRail({ matches, tournament, limit }: { matches: BoardMatch[]; tournament?: string; limit?: number }) {
+  const rows = matchdayRows(matches, limit, tournament);
   if (rows.length === 0) return null;
   const label = typeof tournament === "string" ? tournament.trim() : "";
   const heading = label ? `Matchday rail — ${label}` : "Matchday rail";

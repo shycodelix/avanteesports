@@ -44,7 +44,7 @@ test("home uses the matchday rail component, hides it with zero rows, pattern on
   const rail = read("../src/components/matchday-rail.tsx");
   assert.match(home, /import \{ MatchdayRail \} from "@\/components\/matchday-rail";/);
   assert.match(home, /<MatchdayRail matches=\{schedule\} \/>/);
-  assert.match(rail, /const rows = matchdayRows\(matches, 4, tournament\);/);
+  assert.match(rail, /const rows = matchdayRows\(matches, limit, tournament\);/);
   assert.match(rail, /if \(rows\.length === 0\) return null;/);
   assert.match(rail, /overflow-x-auto/);
   assert.match(rail, /min-h-\[44px\]/);
@@ -67,4 +67,14 @@ test("matchday rail filters by supplied tournament and labels with supplied text
   assert.match(rail, /aria-label={regionLabel}/);
   assert.match(rail, />{heading}<\/h2>/);
   assert.doesNotMatch(rail.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "heading only, no invented metric");
+});
+
+test("matchday rail accepts a supplied limit for real fixture days only", () => {
+  const limited = matchdayRows(FIXTURE, 1, "");
+  assert.equal(limited.length, 1, "limit caps real fixture days");
+  assert.equal(limited[0].dateKey, "2027-01-10");
+  const rail = read("../src/components/matchday-rail.tsx");
+  assert.match(rail, /limit\?: number/);
+  assert.match(rail, /const rows = matchdayRows\(matches, limit, tournament\);/);
+  assert.doesNotMatch(rail.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "limit adds no invented metric");
 });
