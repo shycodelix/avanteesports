@@ -42,7 +42,7 @@ function teamLabel(team: { short?: string; name?: string } | null | undefined): 
 export function matchdayRows(matches: BoardMatch[], limit = 4, tournament = ""): MatchdayRow[] {
   const max = Number.isInteger(limit) ? Math.min(6, Math.max(1, limit)) : 4;
   const wantedTournament = String(tournament ?? "").trim();
-  const groups = new Map<string, MatchdayRow>();
+  const groups = new Map<string, { row: MatchdayRow; order: Map<string, number> }>();
   for (const match of Array.isArray(matches) ? matches : []) {
     if (!match || typeof match !== "object") continue;
     const id = String(match.id ?? "").trim();
@@ -57,7 +57,8 @@ export function matchdayRows(matches: BoardMatch[], limit = 4, tournament = ""):
     const date = new Date(ms);
     const dateKey = dayKey.format(date);
     if (!groups.has(dateKey) && groups.size >= max) continue;
-    const row = groups.get(dateKey) ?? { dateKey, dateLabel: dayLabel.format(date), matches: [] };
+    const bucket = groups.get(dateKey) ?? { row: { dateKey, dateLabel: dayLabel.format(date), matches: [] }, order: new Map<string, number>() };
+    const row = bucket.row;
     if (row.matches.some((entry) => entry.id === id)) continue;
     row.matches.push({
       id,
@@ -67,7 +68,13 @@ export function matchdayRows(matches: BoardMatch[], limit = 4, tournament = ""):
       away,
       tournament: matchTournament,
     });
-    groups.set(dateKey, row);
+    bucket.order.set(id, ms);
+    groups.set(dateKey, bucket);
   }
-  return [...groups.values()].sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+  return [...groups.values()]
+    .sort((a, b) => a.row.dateKey.localeCompare(b.row.dateKey))
+    .map(({ row, order }) => {
+      row.matches.sort((a, b) => ((order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) || a.id.localeCompare(b.id));
+      return row;
+    });
 }

@@ -78,3 +78,17 @@ test("matchday rail accepts a supplied limit for real fixture days only", () => 
   assert.match(rail, /const rows = matchdayRows\(matches, limit, tournament\);/);
   assert.doesNotMatch(rail.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "limit adds no invented metric");
 });
+
+test("matchday rail lists real matches in kickoff order when fixture rows arrive reversed", () => {
+  const unsorted = [
+    { id: "late", startsAt: "2027-01-10T13:30:00.000Z", tournament: "LEC", home: { short: "B" }, away: { short: "C" } },
+    { id: "early", startsAt: "2027-01-10T10:00:00.000Z", tournament: "LEC", home: { short: "A" }, away: { short: "D" } },
+  ];
+  const rows = matchdayRows(unsorted);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].matches.map((m) => m.id), ["early", "late"], "kickoff order, not input order");
+  assert.deepEqual(rows[0].matches.map((m) => m.time), ["18:00", "21:30"]);
+  for (const match of rows[0].matches) {
+    assert.deepEqual(Object.keys(match).sort(), ["away", "home", "href", "id", "time", "tournament"]);
+  }
+});
