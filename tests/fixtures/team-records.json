@@ -1,0 +1,50 @@
+[
+  {
+    "titleId": "dota2",
+    "teamId": "team-spirit",
+    "name": "Team Spirit",
+    "wins": 12,
+    "losses": 5,
+    "played": 17
+  },
+  {
+    "titleId": "cs2",
+    "teamId": "vitality",
+    "name": "Vitality",
+    "wins": 7,
+    "losses": 3,
+    "played": 10
+  },
+  {
+    "titleId": "dota2",
+    "teamId": "team-spirit",
+    "name": "Duplicate",
+    "wins": 99,
+    "losses": 0,
+    "played": 99
+  },
+  {
+    "titleId": "cs2",
+    "teamId": "",
+    "name": "No id",
+    "wins": 1,
+    "losses": 1,
+    "played": 2
+  },
+  {
+    "titleId": "cs2",
+    "teamId": "no-name",
+    "name": "",
+    "wins": 1,
+    "losses": 1,
+    "played": 2
+  },
+  {
+    "titleId": "cs2",
+    "teamId": "bad-counts",
+    "name": "Bad counts",
+    "wins": 1.5,
+    "losses": -1,
+    "played": 0
+  }
+]

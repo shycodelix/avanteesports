@@ -6,18 +6,7 @@ import { teamRecordRows } from "../src/lib/esports/team-records.ts";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-const FIXTURE = [
-  { titleId: "dota2", teamId: "team-spirit", name: "Team Spirit", wins: 12, losses: 5, played: 17 },
-  { titleId: "cs2", teamId: "vitality", name: "Vitality", wins: 7, losses: 3, played: 10 },
-  { titleId: "dota2", teamId: "team-spirit", name: "Duplicate", wins: 99, losses: 0, played: 99 },
-  { titleId: "cs2", teamId: "", name: "No id", wins: 1, losses: 1, played: 2 },
-  { titleId: "cs2", teamId: "no-name", name: "", wins: 1, losses: 1, played: 2 },
-  { titleId: "cs2", teamId: "negative", name: "Negative", wins: -1, losses: 1, played: 2 },
-  { titleId: "cs2", teamId: "fraction", name: "Fraction", wins: 1.5, losses: 1, played: 2 },
-  { titleId: "cs2", teamId: "missing", name: "Missing played", wins: 2, losses: 1 },
-  { titleId: "cs2", teamId: "nan", name: "NaN played", wins: 2, losses: 1, played: Number.NaN },
-  null,
-];
+const FIXTURE = JSON.parse(read("./fixtures/team-records.json"));
 
 test("team record rows copy supplied counts only and drop bad or repeated rows", () => {
   const rows = teamRecordRows(FIXTURE);
@@ -56,10 +45,26 @@ test("home uses the team record component, hides zero rows and passes real board
   assert.match(home, /import \{ TeamRecordStrip \} from "@\/components\/team-record-strip";/);
   assert.match(home, /<TeamRecordStrip records=\{teamRecords\} \/>/);
   assert.match(page, /teamRecords=\{board\.teamRecords\}/);
-  assert.match(board, /const rows = teamRecordRows\(records\);/);
+  assert.match(board, /const rows = teamRecordRows\(records, limit\);/);
+  assert.match(board, /limit\?: number/);
   assert.match(board, /if \(rows\.length === 0\) return null;/);
   assert.match(board, /min-h-\[44px\]/);
   assert.match(board, /\{row\.wins\}W–\{row\.losses\}L/);
   assert.match(board, /\{row\.played\} played/);
   assert.doesNotMatch(board.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "pattern only, no invented metric");
+});
+
+test("team record strip honours a fixture limit using only supplied counts", () => {
+  const rows = teamRecordRows(FIXTURE, 1);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], {
+    id: "dota2:team-spirit",
+    titleId: "dota2",
+    name: "Team Spirit",
+    wins: 12,
+    losses: 5,
+    played: 17,
+    href: "/teams/team-spirit",
+  });
+  assert.equal(teamRecordRows(FIXTURE, 0).length, 1, "bad limit falls back to one row minimum");
 });
