@@ -75,6 +75,7 @@ export default async function HomePage() {
         wireInterviews={byCat("interviews")}
         wireFeatures={byCat("features")}
         leagues={leagues}
+        teamRecords={board.teamRecords}
         topTeams={topTeams}
         statusLines={statusLines}
         live={board.live}

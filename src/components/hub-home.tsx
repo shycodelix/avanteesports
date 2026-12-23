@@ -6,6 +6,7 @@ import { RequireData } from "@/components/require-data";
 import { LeagueStrip } from "@/components/league-strip";
 import { TournamentFacts } from "@/components/tournament-facts";
 import { TournamentCalendar } from "@/components/tournament-calendar";
+import { TeamRecordStrip } from "@/components/team-record-strip";
 import { MatchdayRail } from "@/components/matchday-rail";
 import { CreditLine } from "@/components/credit-line";
 import { Pubmat } from "@/components/pubmat";
@@ -17,7 +18,7 @@ import { matchPath, seriesScore } from "@/lib/match-display";
 import { boardRows } from "@/lib/esports/board-rows";
 import type { BoardMatch } from "@/lib/esports/types";
 import type { FeedItem } from "@/lib/esports/wire";
-import type { Article, Tournament } from "@/lib/types";
+import type { Article, TeamRecord, Tournament } from "@/lib/types";
 
 const label = "text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40";
 const toggle = (active: boolean) =>
@@ -205,12 +206,13 @@ function TaggedRail({ title, items, href }: { title: string; items: FeedItem[]; 
 
 export function HubHome({
   schedule, results, deskLead, deskRest, wireLatest, wireLeaks, wireInterviews, wireFeatures,
-  leagues, topTeams, statusLines, live, fetchedAt, transfers,
+  leagues, topTeams, statusLines, live, fetchedAt, transfers, teamRecords,
 }: {
   schedule: BoardMatch[]; results: BoardMatch[];
   deskLead?: Article; deskRest: Article[];
   wireLatest: FeedItem[]; wireLeaks: FeedItem[]; wireInterviews: FeedItem[]; wireFeatures: FeedItem[];
   leagues: Tournament[];
+  teamRecords: TeamRecord[];
   topTeams: { name: string; detail: string; sourceUrl: string; fetchedAt: string }[];
   statusLines: string[]; live: BoardMatch[]; fetchedAt: string;
   transfers: { playerHandle: string; relAge: string; fromTeam: string; toTeam: string; href: string }[];
@@ -373,6 +375,8 @@ export function HubHome({
       <TournamentFacts leagues={leagues} />
 
       <TournamentCalendar leagues={leagues} />
+
+      <TeamRecordStrip records={teamRecords} />
 
       <LeagueStrip leagues={leagues} />
 

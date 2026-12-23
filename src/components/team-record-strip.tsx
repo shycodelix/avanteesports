@@ -1,0 +1,41 @@
+import Link from "next/link";
+
+import { Reveal } from "@/components/reveal";
+import { teamRecordRows } from "@/lib/esports/team-records";
+import type { TeamRecord } from "@/lib/types";
+
+/**
+ * Team records from the supplied board rows. Wins, losses and games played are
+ * copied as supplied; no percentage, rating or derived number is added. Zero
+ * rows hide the block.
+ */
+export function TeamRecordStrip({ records }: { records: TeamRecord[] }) {
+  const rows = teamRecordRows(records);
+  if (rows.length === 0) return null;
+  return (
+    <section className="wrap py-4" aria-label="Team records">
+      <Reveal>
+        <div className="mb-3 flex items-baseline justify-between gap-4 px-1">
+          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">Team records</h2>
+        </div>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Team records rows">
+          {rows.map((row) => (
+            <li key={row.id} className="min-w-0 rounded-lg border border-bone/10 bg-ink-2">
+              <Link
+                href={row.href}
+                className="flex min-h-[44px] items-center justify-between gap-2 border-b border-bone/10 px-3 py-2 text-[13px] font-medium text-bone transition-colors duration-150 hover:bg-bone/[0.04]"
+              >
+                <span className="truncate">{row.name}</span>
+                <span className="text-bone/60 tnum">{row.wins}W–{row.losses}L</span>
+              </Link>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-3 py-2 text-[12px] text-bone/70">
+                <span>{row.played} played</span>
+                {row.titleId ? <span className="text-bone/40">{row.titleId}</span> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Reveal>
+    </section>
+  );
+}
