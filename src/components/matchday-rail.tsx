@@ -8,14 +8,17 @@ import type { BoardMatch } from "@/lib/esports/types";
  * with the real kickoff time and side names. Pattern only; zero rows hide the
  * block. No count, rating or view number is invented.
  */
-export function MatchdayRail({ matches }: { matches: BoardMatch[] }) {
-  const rows = matchdayRows(matches);
+export function MatchdayRail({ matches, tournament }: { matches: BoardMatch[]; tournament?: string }) {
+  const rows = matchdayRows(matches, 4, tournament);
   if (rows.length === 0) return null;
+  const label = typeof tournament === "string" ? tournament.trim() : "";
+  const heading = label ? `Matchday rail — ${label}` : "Matchday rail";
+  const regionLabel = label ? `Matchday rail for ${label}` : "Matchday rail";
   return (
-    <section className="wrap py-8" aria-label="Matchday rail">
+    <section className="wrap py-8" aria-label={regionLabel}>
       <Reveal>
         <div className="mb-3 flex items-baseline justify-between gap-4 px-1">
-          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">Matchday rail</h2>
+          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">{heading}</h2>
           <Link
             href="/matches"
             className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-medium text-bone/55 transition-colors duration-150 hover:text-bone"

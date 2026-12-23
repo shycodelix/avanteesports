@@ -39,8 +39,9 @@ function teamLabel(team: { short?: string; name?: string } | null | undefined): 
  * view number is added. Rows with no id, bad time or unnamed sides are dropped
  * and zero rows stay empty.
  */
-export function matchdayRows(matches: BoardMatch[], limit = 4): MatchdayRow[] {
+export function matchdayRows(matches: BoardMatch[], limit = 4, tournament = ""): MatchdayRow[] {
   const max = Number.isInteger(limit) ? Math.min(6, Math.max(1, limit)) : 4;
+  const wantedTournament = String(tournament ?? "").trim();
   const groups = new Map<string, MatchdayRow>();
   for (const match of Array.isArray(matches) ? matches : []) {
     if (!match || typeof match !== "object") continue;
@@ -51,6 +52,8 @@ export function matchdayRows(matches: BoardMatch[], limit = 4): MatchdayRow[] {
     const home = teamLabel(match.home);
     const away = teamLabel(match.away);
     if (!home || !away) continue;
+    const matchTournament = String(match.tournament ?? "").trim();
+    if (wantedTournament && matchTournament !== wantedTournament) continue;
     const date = new Date(ms);
     const dateKey = dayKey.format(date);
     if (!groups.has(dateKey) && groups.size >= max) continue;
@@ -62,7 +65,7 @@ export function matchdayRows(matches: BoardMatch[], limit = 4): MatchdayRow[] {
       time: timeLabel.format(date),
       home,
       away,
-      tournament: String(match.tournament ?? "").trim(),
+      tournament: matchTournament,
     });
     groups.set(dateKey, row);
   }

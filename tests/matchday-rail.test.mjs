@@ -44,9 +44,27 @@ test("home uses the matchday rail component, hides it with zero rows, pattern on
   const rail = read("../src/components/matchday-rail.tsx");
   assert.match(home, /import \{ MatchdayRail \} from "@\/components\/matchday-rail";/);
   assert.match(home, /<MatchdayRail matches=\{schedule\} \/>/);
-  assert.match(rail, /const rows = matchdayRows\(matches\);/);
+  assert.match(rail, /const rows = matchdayRows\(matches, 4, tournament\);/);
   assert.match(rail, /if \(rows\.length === 0\) return null;/);
   assert.match(rail, /overflow-x-auto/);
   assert.match(rail, /min-h-\[44px\]/);
   assert.doesNotMatch(home + rail, /sheepesports\.com|sheep esports/i, "pattern only, no reference link or copy");
+});
+
+test("matchday rail filters by supplied tournament and labels with supplied text only", () => {
+  const rows = matchdayRows(FIXTURE, 4, "LCK");
+  assert.equal(rows.length, 1, "only the supplied tournament day remains");
+  assert.equal(rows[0].dateKey, "2027-01-10");
+  assert.equal(rows[0].matches.length, 1);
+  assert.equal(rows[0].matches[0].id, "m2");
+  assert.equal(rows[0].matches[0].tournament, "LCK");
+  assert.equal(matchdayRows(FIXTURE, 4, "unknown").length, 0, "unknown tournament yields no row");
+  const rail = read("../src/components/matchday-rail.tsx");
+  assert.match(rail, /tournament\?: string/);
+  assert.match(rail, /const label = typeof tournament === "string" \? tournament\.trim\(\) : "";/);
+  assert.match(rail, /const heading = label \? `Matchday rail — \$\{label\}` : "Matchday rail";/);
+  assert.match(rail, /const regionLabel = label \? `Matchday rail for \$\{label\}` : "Matchday rail";/);
+  assert.match(rail, /aria-label={regionLabel}/);
+  assert.match(rail, />{heading}<\/h2>/);
+  assert.doesNotMatch(rail.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "heading only, no invented metric");
 });
