@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Reveal } from "@/components/reveal";
-import { leagueStripRows } from "@/lib/esports/league-strip";
+import { leagueStripRows, prettifySlug } from "@/lib/esports/league-strip";
 import type { Tournament } from "@/lib/types";
 
 /**
@@ -8,14 +8,18 @@ import type { Tournament } from "@/lib/types";
  * names with split stage pills. Pattern only; every row is a real Tournament
  * supplied by the board, and zero rows hide the block. No numbers are invented.
  */
-export function LeagueStrip({ leagues }: { leagues: Tournament[] }) {
-  const rows = leagueStripRows(leagues);
+export function LeagueStrip({ leagues, titleId }: { leagues: Tournament[]; titleId?: string }) {
+  const rows = leagueStripRows(leagues, 6, titleId);
   if (rows.length === 0) return null;
+  const label = typeof titleId === "string" ? titleId.trim() : "";
+  const scope = label ? prettifySlug(label) : "";
+  const heading = scope ? `Leagues — ${scope}` : "Leagues";
+  const regionLabel = scope ? `Leagues for ${scope}` : "Leagues";
   return (
-    <section className="wrap py-8" aria-label="Leagues">
+    <section className="wrap py-8" aria-label={regionLabel}>
       <Reveal>
         <div className="mb-3 flex items-baseline justify-between gap-4 px-1">
-          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">Leagues</h2>
+          <h2 className="text-[12px] font-normal uppercase tracking-[0.3px] text-bone/40">{heading}</h2>
           <Link
             href="/leagues"
             className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-medium text-bone/55 transition-colors duration-150 hover:text-bone"

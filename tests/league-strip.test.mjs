@@ -54,10 +54,27 @@ test("home uses the strip component and hides it with zero rows, pattern only", 
   assert.match(home, /import \{ LeagueStrip \} from "@\/components\/league-strip";/);
   assert.match(home, /<LeagueStrip leagues=\{leagues\} \/>/);
   assert.doesNotMatch(home, /function leagueTitle|STAGE_WORDS|function prettifySlug/, "old local helpers moved to the pure module");
-  assert.match(strip, /const rows = leagueStripRows\(leagues\);/);
+  assert.match(strip, /const rows = leagueStripRows\(leagues, 6, titleId\);/);
   assert.match(strip, /if \(rows\.length === 0\) return null;/);
   assert.match(strip, /overflow-x-auto/);
   assert.match(strip, /min-h-\[44px\]/);
   assert.doesNotMatch(home + strip, /sheepesports\.com|sheep esports/i, "pattern only, no reference link or copy");
   assert.match(css, /--motion-grid-duration:/);
+});
+
+test("league strip filters by supplied title id and labels with supplied text only", () => {
+  const rows = leagueStripRows([
+    { ...base, id: "t-lec", name: "lec-summer", leagueId: "ps-league-lec", titleId: "league-of-legends" },
+    { ...base, id: "t-lck", name: "lck-spring", leagueId: "ps-league-lck", titleId: "lck" },
+  ], 6, "lck");
+  assert.equal(rows.length, 1, "only the supplied title row remains");
+  assert.equal(rows[0].id, "t-lck");
+  assert.equal(rows[0].title, "Lck Spring");
+  const strip = read("../src/components/league-strip.tsx");
+  assert.match(strip, /titleId\?: string/);
+  assert.match(strip, /const label = typeof titleId === "string" \? titleId\.trim\(\) : "";/);
+  assert.match(strip, /const heading = scope \? `Leagues — \$\{scope\}` : "Leagues";/);
+  assert.match(strip, /const regionLabel = scope \? `Leagues for \$\{scope\}` : "Leagues";/);
+  assert.match(strip, /aria-label={regionLabel}/);
+  assert.doesNotMatch(strip.replace(/\/\*[\s\S]*?\*\//g, ""), /percent|average|rating|%/i, "heading only, no invented metric");
 });
