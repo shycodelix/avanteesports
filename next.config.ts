@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 /** Applied to every response; the auth and ingest routes already no-store. */
 const securityHeaders = [
@@ -7,6 +9,24 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
+
+// Public deployment marker: commit SHA and build time only, never env secrets.
+function writeBuildMarker() {
+  const envCommit = String(process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "").trim().toLowerCase();
+  let commit = /^[0-9a-f]{40}$/.test(envCommit) ? envCommit : "";
+  if (!commit) {
+    try { commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim().toLowerCase(); } catch {}
+  }
+  if (!/^[0-9a-f]{40}$/.test(commit)) return;
+  let engine = "";
+  try {
+    const revision = String(JSON.parse(readFileSync("engine.lock.json", "utf8")).revision || "").trim().toLowerCase();
+    if (/^[0-9a-f]{40}$/.test(revision)) engine = revision;
+  } catch {}
+  mkdirSync("public", { recursive: true });
+  writeFileSync("public/build.json", JSON.stringify({ commit, builtAt: new Date().toISOString(), ...(engine ? { engine } : {}) }, null, 2) + "\n");
+}
+writeBuildMarker();
 
 const nextConfig: NextConfig = {
   images: {

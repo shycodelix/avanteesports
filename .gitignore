@@ -27,3 +27,6 @@ artifacts/
 /.wrangler/
 /freebuff.open-next.config.ts
 /freebuff.wrangler.jsonc
+
+# Generated public deployment marker (commit SHA and build time; no secrets).
+/public/build.json
