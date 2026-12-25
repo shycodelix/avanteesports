@@ -18,7 +18,7 @@ import { competitionKey, competitions } from "@/lib/competition";
 import { getLiveBoard, getTeamOrFallback, getTitles } from "@/lib/content";
 import { allowedDay, calendarDayRail, manilaDay } from "@/lib/event-window";
 import { formatKickoff, formatWeekday } from "@/lib/format";
-import { filterMatchCenter, matchCenterBuckets, matchCenterCounts } from "@/lib/match-center";
+import { filterMatchCenter, matchCenterBuckets, matchCenterCounts, matchCenterSearchText } from "@/lib/match-center";
 import { seriesScore } from "@/lib/match-display";
 import { relativeAge } from "@/lib/match-form";
 import type { Match } from "@/lib/types";
@@ -229,10 +229,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
   const preFiltered = fixtures.filter((match) => !selected || competitionKey(match) === selected);
   const center = filterMatchCenter(matchCenterBuckets(preFiltered), {
     query: needle,
-    haystack: (match) => {
-      const title = titleById.get(match.titleId);
-      return `${match.home.name} ${match.away.name} ${match.tournament} ${title?.short ?? ""} ${title?.name ?? ""}`;
-    },
+    haystack: (match) => matchCenterSearchText(match, titleById.get(match.titleId)),
   });
   const statusCenter =
     status === "all"

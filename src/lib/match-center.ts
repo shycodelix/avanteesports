@@ -9,6 +9,16 @@ export interface MatchCenter<T extends Match = Match> {
   completed: T[];
 }
 
+/** Searchable text for one match: card fields plus an optional title label. */
+export function matchCenterSearchText<T extends Match>(
+  match: T,
+  title?: { short?: string; name?: string },
+): string {
+  return [match.home.name, match.away.name, match.tournament, match.stage, title?.short, title?.name]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export interface MatchCenterFilter<T extends Match = Match> {
   leagueId?: string;
   teamId?: string;
@@ -35,9 +45,7 @@ export function filterMatchCenter<T extends Match>(center: MatchCenter<T>, filte
     if (filter.leagueId && match.leagueId !== filter.leagueId) return false;
     if (filter.teamId && match.home.teamId !== filter.teamId && match.away.teamId !== filter.teamId) return false;
     if (!query) return true;
-    const source = filter.haystack
-      ? filter.haystack(match)
-      : [match.tournament, match.stage, match.home.name, match.away.name].filter(Boolean).join(" ");
+    const source = filter.haystack ? filter.haystack(match) : matchCenterSearchText(match);
     return source.toLowerCase().includes(query);
   };
   return {
