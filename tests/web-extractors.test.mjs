@@ -388,6 +388,11 @@ test("a filtered calendar canonicalises to itself and refuses unknown values", (
   // `all` is the unfiltered view, not a filter of its own.
   assert.equal(canonicalPath("/events", { when: "all" }), "/events");
 
+  // Literal `q=all` is a search, so filter navigation keeps it; named filters drop `all`.
+  assert.equal(canonicalPath("/matches", { q: "all", status: "live" }), "/matches?q=all&status=live");
+  assert.equal(canonicalPath("/matches", { q: "all", day: "2026-12-22" }), "/matches?day=2026-12-22&q=all");
+  assert.equal(canonicalPath("/matches", { q: "all", status: "all" }), "/matches?q=all");
+
   // A value the page does not know never reaches the canonical.
   assert.equal(allowedValue("bogus", EVENT_WINDOWS), undefined);
   assert.equal(allowedValue("month", EVENT_WINDOWS), "month");

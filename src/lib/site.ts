@@ -49,8 +49,9 @@ export function requestOrigin(headers: { get(name: string): string | null }): st
  * Canonical path for a route, carrying its filter state.
  *
  * Filtered views canonicalise to themselves instead of collapsing into the hub
- * root. `all` and empty values are dropped, which keeps `/matches?title=all`
- * and `/matches` on a single canonical. Free-text search (`q`) is excluded on
+ * root. `all` and empty values are dropped for named filters, which keeps
+ * `/matches?title=all` and `/matches` on a single canonical; a literal `q=all`
+ * search is kept. Free-text search (`q`) is excluded from page metadata on
  * purpose: a query string is a lookup, not a version of the page.
  */
 /**
@@ -131,7 +132,8 @@ export function canonicalPath(
   const search = new URLSearchParams();
   for (const key of Object.keys(filters).sort()) {
     const value = filters[key];
-    if (!value || value === "all") continue;
+    // `all` is the default for named filters, but a literal `q=all` is a search.
+    if (!value || (key !== "q" && value === "all")) continue;
     search.set(key, value);
   }
   const query = search.toString();

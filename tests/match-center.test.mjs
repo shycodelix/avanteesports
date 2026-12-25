@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { filterMatchCenter, matchCenterBuckets, matchCenterCounts } from "../src/lib/match-center.ts";
+import { filterMatchCenter, matchCenterBuckets, matchCenterCounts, matchCenterSearchText } from "../src/lib/match-center.ts";
 
 const side = (teamId, name) => ({ teamId, name, score: null });
 const match = (id, status, leagueId = "lec", home = "t1", away = "t2") => ({
@@ -49,4 +49,13 @@ test("an empty or all-filtered centre keeps all three named sections", () => {
   assert.deepEqual(Object.keys(center), ["live", "upcoming", "completed"]);
   const filtered = filterMatchCenter(center, { teamId: "absent" });
   assert.deepEqual(matchCenterCounts(filtered).total, 0);
+});
+
+test("route search keeps a match stage visible on the card (R-475)", () => {
+  const center = matchCenterBuckets([match("u1", "upcoming")]);
+  const filtered = filterMatchCenter(center, {
+    query: "Week 1",
+    haystack: (row) => matchCenterSearchText(row, { short: "LEC", name: "League of Legends" }),
+  });
+  assert.deepEqual(filtered.upcoming.map((m) => m.id), ["u1"]);
 });
