@@ -1,8 +1,7 @@
 name: Engine pin
 
 # Moving the pin is this repository's own job: `npm run engine:pin` writes the
-# revision, checks it against the published branch and puts the old one back
-# when the check says no.
+# revision only after proving ancestry and exact successful upstream CI.
 #
 # A manual run takes an explicit revision. The scheduled run resolves the newest
 # revision whose `Avante Engine` workflow already passed on `master`, so the pin
@@ -40,47 +39,34 @@ jobs:
         with:
           node-version: 22
 
-      # One step answers "which revision", so every step below reads a single
-      # value whether it came from a person or from the engine's own CI.
-      - name: Resolve the revision
+      # Resolve and validate within one process; no bearer token or reusable
+      # evidence is exported to a later step. A deferred run exits nonzero
+      # before writing and skips commit, instead of reporting an unchanged pin as green.
+      - name: Resolve, verify and stage the lock
         id: resolved
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REQUESTED: ${{ inputs.revision }}
         run: |
-          if [ -n "$REQUESTED" ]; then
-            if ! printf '%s' "$REQUESTED" | grep -Eq '^[a-f0-9]{40}$'; then
-              echo "::error::revision must be a full lowercase 40-character sha, got '$REQUESTED'"
-              exit 1
-            fi
-            echo "revision=$REQUESTED" >> "$GITHUB_OUTPUT"
-            echo "Requested revision: $REQUESTED"
-            exit 0
-          fi
-          node scripts/engine-revision.mjs
-
-      # `engine:pin` is the only writer: it restores the previous revision when
-      # the candidate is not on origin/master, so a bad resolution leaves this
-      # checkout exactly as it was.
-      - name: Move the pin
-        env:
-          REV: ${{ steps.resolved.outputs.revision }}
-        run: |
-          if [ -z "$REV" ]; then
-            echo "::error::no revision was resolved, so nothing was pinned"
+          if [ -z "$REQUESTED" ]; then
+            node scripts/pin-engine.mjs --latest
+          elif [[ "$REQUESTED" =~ ^[a-f0-9]{40}$ ]]; then
+            node scripts/pin-engine.mjs "$REQUESTED"
+          else
+            echo "::error::revision must be a full lowercase 40-character sha"
             exit 1
           fi
-          npm run engine:pin -- "$REV"
 
-      - name: Verify the lock, its tests and the pin
+      - name: Verify the written lock and run its offline tests
         run: |
           npm run test:pins
-          npm run check:engine -- --remote
+          npm run check:engine
 
       # A run that found nothing to commit has only done its job if the lock
       # already names the resolved revision: "nothing to commit" from a lock on
       # another revision is a pin that did not land.
       - name: Commit the pin
+        id: commit
         env:
           REV: ${{ steps.resolved.outputs.revision }}
         run: |
@@ -103,12 +89,14 @@ jobs:
         if: always()
         env:
           REV: ${{ steps.resolved.outputs.revision }}
+          COMMIT_OUTCOME: ${{ steps.commit.outcome }}
           RUN_URL: ${{ steps.resolved.outputs.run_url }}
           RUN_STARTED: ${{ steps.resolved.outputs.run_started_at }}
         run: |
           echo "## Avante Engine pin" >> "$GITHUB_STEP_SUMMARY"
           echo "- Resolved: \`${REV:-none}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Committed: \`$(node -p 'require("./engine.lock.json").revision')\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit step: ${COMMIT_OUTCOME:-not run}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Checkout lock: \`$(node -p 'require("./engine.lock.json").revision')\`" >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$RUN_URL" ]; then
             echo "- Justifying run: [engine CI]($RUN_URL), started \`${RUN_STARTED:-unknown}\`" >> "$GITHUB_STEP_SUMMARY"
           fi

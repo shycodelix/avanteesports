@@ -127,7 +127,8 @@ test("the tip of master passes --remote", () => {
   try {
     const result = run(f, ["--remote", "--sha", f.tip]);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /candidate to [0-9a-f]{40} \(at the head of origin\/master/);
+    assert.match(result.stdout, /at the head of origin\/master/);
+    assert.match(result.stdout, /upstream CI not checked/i);
   } finally {
     f.cleanup();
   }
@@ -257,15 +258,15 @@ test("--sha refuses a revision that is not a full sha", () => {
 test("engine:pin writes the tip, and reverts a pin that is off master or behind it", () => {
   const f = fixture(INVENTED);
   try {
-    const offMaster = run(f, [f.onSide], "pin-engine.mjs");
+    const offMaster = run(f, [f.onSide], "pin-engine.mjs", { AVANTE_ENGINE_RUNS: listing(f, f.tip) });
     assert.equal(offMaster.status, 1, "a pin off master must fail");
     assert.equal(f.lock(), INVENTED, "the previous revision has to come back");
 
-    const stale = run(f, [f.behind], "pin-engine.mjs");
+    const stale = run(f, [f.behind], "pin-engine.mjs", { AVANTE_ENGINE_RUNS: listing(f, f.tip) });
     assert.equal(stale.status, 1, "a pin behind the tip must fail");
     assert.equal(f.lock(), INVENTED, "the previous revision has to come back");
 
-    const accepted = run(f, [f.tip], "pin-engine.mjs");
+    const accepted = run(f, [f.tip], "pin-engine.mjs", { AVANTE_ENGINE_RUNS: listing(f, f.tip) });
     assert.equal(accepted.status, 0, accepted.stderr);
     assert.equal(f.lock(), f.tip);
     assert.match(accepted.stdout, new RegExp(`${INVENTED} -> ${f.tip}`));
@@ -288,11 +289,71 @@ test("--remote fails clearly when the remote has no master branch", () => {
 test("engine:pin --dry-run checks a candidate and leaves the lock alone", () => {
   const f = fixture(INVENTED);
   try {
-    const result = run(f, [f.tip, "--dry-run"], "pin-engine.mjs");
+    const result = run(f, [f.tip, "--dry-run"], "pin-engine.mjs", { AVANTE_ENGINE_RUNS: listing(f, f.tip) });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(f.lock(), INVENTED, "a dry run must not write the lock");
     assert.match(result.stdout, /dry run: engine\.lock\.json still pins/);
   } finally {
     f.cleanup();
   }
+});
+
+function installHttpFixture(f, expression) {
+  const file = path.join(f.dir, "http.mjs");
+  const count = path.join(f.dir, "calls");
+  writeFileSync(file, `import { appendFileSync } from 'node:fs'; import {execFileSync} from 'node:child_process';
+    globalThis.setTimeout = (cb) => cb();
+    globalThis.fetch = async () => { appendFileSync(${JSON.stringify(count)}, '1'); ${expression} };`);
+  return { env: { NODE_OPTIONS: `--import=${file}`, AVANTE_ENGINE_RUNS: "" }, count: () => readFileSync(count, "utf8") };
+}
+
+test("manual release rejects an unverified tip even when already pinned", (t) => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const env = { AVANTE_ENGINE_RUNS: listing(f, f.behind) };
+  const lock = path.join(f.consumer, "engine.lock.json");
+  for (const current of [INVENTED, f.tip]) {
+    const before = JSON.stringify({ repository: "shycodelix/avante", revision: current });
+    writeFileSync(lock, before);
+    const r = run(f, [f.tip], "pin-engine.mjs", env);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /not the newest revision whose .*run passed/);
+    assert.equal(readFileSync(lock, "utf8"), before);
+  }
+});
+
+test("a deferred run lookup leaves even a non-formatted consumer lock byte-identical", (t) => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const lock = path.join(f.consumer, "engine.lock.json");
+  const original = JSON.stringify({ repository: "shycodelix/avante", revision: INVENTED });
+  writeFileSync(lock, original);
+  const http = installHttpFixture(f, 'return new Response("quota", { status: 429, headers: {"retry-after":"60"} });');
+  const r = run(f, [f.tip], "pin-engine.mjs", http.env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /defer/i);
+  assert.doesNotMatch(r.stderr, /not the newest|none found/i);
+  assert.equal(http.count(), "1");
+  assert.equal(readFileSync(lock, "utf8"), original);
+});
+
+test("scheduled release asks once and accepts a successful ancestor", (t) => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const runs = readFileSync(listing(f, f.behind), "utf8");
+  const http = installHttpFixture(f, `return Response.json(${runs});`);
+  const r = run(f, ["--latest"], "pin-engine.mjs", http.env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(http.count(), "1");
+  assert.match(r.stdout, /#342/);
+  assert.equal(f.lock(), f.behind);
+});
+
+test("a master ref that moves while reading green evidence cannot authorize a release", (t) => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const runs = readFileSync(listing(f, f.tip), "utf8");
+  const remote = path.join(f.dir, "remote.git");
+  const http = installHttpFixture(f, `execFileSync('git',['-C',${JSON.stringify(remote)},'update-ref','refs/heads/master','${f.onSide}','${f.tip}']); return Response.json(${runs});`);
+  const r = run(f, [f.tip], "pin-engine.mjs", http.env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /master changed|not on origin\/master/);
+  assert.equal(http.count(), "1");
+  assert.equal(f.lock(), INVENTED);
 });
