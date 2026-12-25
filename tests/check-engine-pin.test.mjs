@@ -96,10 +96,21 @@ function fixture(revision, { master = true } = {}) {
 }
 
 function run(f, args, script = "check-engine-pin.mjs", extra = {}) {
+  let env = { ...process.env, AVANTE_ENGINE_URL: f.url, ...extra };
+  if (script === "pin-engine.mjs" && !("AVANTE_ENGINE_URL" in extra)) {
+    // Release code must only see the canonical identity; replace transports
+    // under test rather than exposing a production "trust my fixture" switch.
+    const mocked = extra.AVANTE_ENGINE_RUNS
+      ? installHttpFixture(f, `return Response.json(${readFileSync(extra.AVANTE_ENGINE_RUNS, "utf8")});`).env
+      : extra;
+    env = {
+      ...process.env, ...mocked, AVANTE_ENGINE_URL: "", AVANTE_ENGINE_RUNS: "",
+      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${f.url}.insteadOf`,
+      GIT_CONFIG_VALUE_0: "https://github.com/shycodelix/avante",
+    };
+  }
   return spawnSync(process.execPath, [path.join("scripts", script), ...args], {
-    cwd: f.consumer,
-    encoding: "utf8",
-    env: { ...process.env, AVANTE_ENGINE_URL: f.url, ...extra },
+    cwd: f.consumer, encoding: "utf8", env,
   });
 }
 
@@ -303,7 +314,7 @@ function installHttpFixture(f, expression) {
   const count = path.join(f.dir, "calls");
   writeFileSync(file, `import { appendFileSync } from 'node:fs'; import {execFileSync} from 'node:child_process';
     globalThis.setTimeout = (cb) => cb();
-    globalThis.fetch = async () => { appendFileSync(${JSON.stringify(count)}, '1'); ${expression} };`);
+    globalThis.fetch = async (url) => { if (url !== "https://api.github.com/repos/shycodelix/avante/actions/workflows/engine.yml/runs?branch=master&status=success&per_page=10") throw new Error("wrong API: "+url); appendFileSync(${JSON.stringify(count)}, '1'); ${expression} };`);
   return { env: { NODE_OPTIONS: `--import=${file}`, AVANTE_ENGINE_RUNS: "" }, count: () => readFileSync(count, "utf8") };
 }
 
@@ -356,4 +367,39 @@ test("a master ref that moves while reading green evidence cannot authorize a re
   assert.match(r.stderr, /master changed|not on origin\/master/);
   assert.equal(http.count(), "1");
   assert.equal(f.lock(), INVENTED);
+});
+
+test("a fixture remote and invented successful run cannot authorize a public release lock", (t) => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const lock = path.join(f.consumer, "engine.lock.json");
+  const original = readFileSync(lock, "utf8");
+  for (const overrides of [
+    { AVANTE_ENGINE_URL: f.url, AVANTE_ENGINE_RUNS: listing(f, f.tip) },
+    { AVANTE_ENGINE_URL: f.url, AVANTE_ENGINE_RUNS: "" },
+    { AVANTE_ENGINE_URL: "", AVANTE_ENGINE_RUNS: listing(f, f.tip) },
+  ]) {
+    const r = run(f, [f.tip], "pin-engine.mjs", overrides);
+    assert.notEqual(r.status, 0, "private fixture data must not attest a release for shycodelix/avante");
+    assert.match(r.stderr, /fixture overrides.*not allowed/i);
+    assert.equal(readFileSync(lock, "utf8"), original);
+  }
+});
+
+test("workflow refuses a changed checkout lock that differs from the resolved SHA before committing", (t) => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const workflow = readFileSync(path.join(root, ".github/workflows/engine-pin.yml"), "utf8");
+  const script = workflow.split("      - name: Commit the pin\n")[1].split("        run: |\n")[1].split("\n      - name:")[0];
+  git(f.consumer, "init", "--quiet");
+  git(f.consumer, "config", "user.name", "pin test");
+  git(f.consumer, "config", "user.email", "pin@example.com");
+  git(f.consumer, "add", "engine.lock.json");
+  git(f.consumer, "commit", "-qm", "fixture lock");
+  const head = git(f.consumer, "rev-parse", "HEAD");
+  const lockPath = path.join(f.consumer, "engine.lock.json");
+  writeFileSync(lockPath, JSON.stringify({ repository: "shycodelix/avante", revision: f.behind }));
+  // No remote is configured: even the RED case can't push outside the fixture.
+  const r = spawnSync("bash", ["-eu", "-c", script], { cwd: f.consumer, encoding: "utf8", env: { ...process.env, REV: f.tip } });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stdout, /did not land/);
+  assert.equal(git(f.consumer, "rev-parse", "HEAD"), head);
 });

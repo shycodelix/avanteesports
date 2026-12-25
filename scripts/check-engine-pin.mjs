@@ -40,7 +40,8 @@ if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revis
 }
 
 
-const engineUrl = process.env.AVANTE_ENGINE_URL || `https://github.com/${lock.repository}`;
+const canonicalUrl = `https://github.com/${lock.repository}`;
+const engineUrl = process.env.AVANTE_ENGINE_URL || canonicalUrl;
 function validateSha(revision) {
   if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error(`--sha must be a full 40-character sha, got ${JSON.stringify(revision)}`);
 }
@@ -81,7 +82,7 @@ function hasCommit(checkout, revision) {
  * from a revision the remote never served. The two readings lead to different
  * fixes, so the fetch has to be able to produce both.
  */
-function fetchOriginMaster(checkout) {
+function fetchOriginMaster(checkout, url = engineUrl) {
   const attempts = [
     ["fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*"],
     ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"],
@@ -95,39 +96,44 @@ function fetchOriginMaster(checkout) {
     }
   });
   if (!fetched) {
-    throw new Error(`could not fetch branches from ${engineUrl}`);
+    throw new Error(`could not fetch branches from ${url}`);
   }
   try {
     git(checkout, "rev-parse", "--verify", "origin/master");
   } catch {
-    throw new Error(`${engineUrl} has no master branch to compare against`);
+    throw new Error(`${url} has no master branch to compare against`);
   }
 }
 
 /** One ref snapshot and at most one run listing. A release never trusts a caller-provided receipt. */
 export async function verifyRemote(requested, { release = false, source, label = "Pinned revision" } = {}) {
+  // The public writer may never attest a test remote/listing, even in --dry-run.
+  if (release && (source || process.env.AVANTE_ENGINE_URL || process.env.AVANTE_ENGINE_RUNS)) {
+    throw new Error("Fixture overrides are not allowed for public Engine release pins.");
+  }
+  const url = release ? canonicalUrl : engineUrl;
   if (requested !== undefined) validateSha(requested);
   const checkout = source ? path.resolve(root, source) : mkdtempSync(path.join(os.tmpdir(), "avante-pin-"));
   try {
     if (!source) {
       git(checkout, "init", "--quiet");
-      git(checkout, "remote", "add", "origin", engineUrl);
+      git(checkout, "remote", "add", "origin", url);
     }
-    fetchOriginMaster(checkout);
+    fetchOriginMaster(checkout, url);
     const head = git(checkout, "rev-parse", "origin/master").trim();
     const needGreen = release || requested !== head;
     // An explicit local diagnostic remote has no run listing by default.
-    // Release tests (and every real release) still exercise the resolver.
+    // The writer never accepts these diagnostic-only overrides.
     const fetchGreen = needGreen && (release || !process.env.AVANTE_ENGINE_URL || process.env.AVANTE_ENGINE_RUNS);
     let green;
     const readGreen = () => newestGreen((process.env.GITHUB_TOKEN || "").trim(), {
-      allowFixture: !release || engineUrl.startsWith("file://"),
+      allowFixture: !release,
     });
     if (requested === undefined) green = await readGreen();
     const revision = requested ?? green?.head_sha;
     if (!revision) throw new Error("No successful Avante Engine run on master; nothing to pin.");
-    if (!hasCommit(checkout, revision)) throw new Error(`${label} ${revision} is not in ${engineUrl} at all`);
-    if (!onOriginMaster(checkout, revision)) throw new Error(`${label} ${revision} is not on origin/master of ${engineUrl}`);
+    if (!hasCommit(checkout, revision)) throw new Error(`${label} ${revision} is not in ${url} at all`);
+    if (!onOriginMaster(checkout, revision)) throw new Error(`${label} ${revision} is not on origin/master of ${url}`);
     const behind = Number(git(checkout, "rev-list", "--count", `${revision}..origin/master`).trim());
     const position = behind
       ? `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of origin/master (${head}) of ${lock.repository}`

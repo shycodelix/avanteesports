@@ -70,12 +70,12 @@ jobs:
         env:
           REV: ${{ steps.resolved.outputs.revision }}
         run: |
+          PINNED=$(node -p 'require("./engine.lock.json").revision')
+          if [ "$PINNED" != "$REV" ]; then
+            echo "::error::engine.lock.json pins ${PINNED:0:7} but ${REV:0:7} was resolved; the pin did not land"
+            exit 1
+          fi
           if git diff --quiet -- engine.lock.json; then
-            PINNED=$(node -p 'require("./engine.lock.json").revision')
-            if [ "$PINNED" != "$REV" ]; then
-              echo "::error::engine.lock.json pins ${PINNED:0:7} but ${REV:0:7} was resolved; the pin did not land"
-              exit 1
-            fi
             echo "already pinned at $REV; nothing to commit"
             exit 0
           fi
