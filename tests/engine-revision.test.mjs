@@ -60,3 +60,67 @@ test("a listing with nothing to pin answers null instead of a revision", () => {
   assert.equal(chooseRun(null), null);
   assert.equal(chooseRun({ workflow_runs: "not a list" }), null);
 });
+
+import { newestGreen } from "../scripts/engine-revision.mjs";
+
+// Exercise the real HTTP decoder and request policy; a virtual clock makes any
+// premature request observable without sleeping or touching the public API.
+function httpReplay(t, first, body = "rate limit", status = 429) {
+  let now = 2_000_000;
+  const calls = [];
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(globalThis, "setTimeout", (callback, ms) => { now += ms; callback(); });
+  t.mock.method(globalThis, "fetch", async () => {
+    calls.push(now);
+    return calls.length === 1
+      ? new Response(body, { status, headers: first })
+      : Response.json({ workflow_runs: [run()] });
+  });
+  return calls;
+}
+
+test("429 Retry-After 60 defers without an early request when outside the 15s budget", async (t) => {
+  const calls = httpReplay(t, { "retry-after": "60" });
+  await assert.rejects(newestGreen(), /defer/i);
+  assert.deepEqual(calls, [2_000_000]);
+});
+
+test("403 remaining zero waits until the future reset even without a rate-limit message", async (t) => {
+  const calls = httpReplay(t, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "2012" }, "Forbidden", 403);
+  assert.equal((await newestGreen()).head_sha, sha("a"));
+  assert.deepEqual(calls, [2_000_000, 2_012_000]);
+});
+
+test("403 permission failure never retries", async (t) => {
+  const calls = httpReplay(t, {}, "Resource not accessible by integration", 403);
+  await assert.rejects(newestGreen(), /403/);
+  assert.deepEqual(calls, [2_000_000]);
+});
+
+test("the later reset is authoritative when Retry-After also exists", async (t) => {
+  const calls = httpReplay(t, { "retry-after": "2", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "2010" });
+  assert.equal((await newestGreen()).head_sha, sha("a"));
+  assert.deepEqual(calls, [2_000_000, 2_010_000]);
+});
+
+test("a second 429 ends the job; there is no polling or fallback", async (t) => {
+  let now = 2_000_000;
+  const calls = [];
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(globalThis, "setTimeout", (cb, ms) => { now += ms; cb(); });
+  t.mock.method(globalThis, "fetch", async () => {
+    calls.push(now);
+    return new Response("slow down", { status: 429, headers: { "Retry-After": "4" } });
+  });
+  await assert.rejects(newestGreen(), /defer/i);
+  assert.deepEqual(calls, [2_000_000, 2_004_000]);
+});
+
+test("a public release cannot substitute a local fixture for real HTTP evidence", async (t) => {
+  const old = process.env.AVANTE_ENGINE_RUNS;
+  process.env.AVANTE_ENGINE_RUNS = "/nonexistent/r442-runs.json";
+  t.after(() => { if (old === undefined) delete process.env.AVANTE_ENGINE_RUNS; else process.env.AVANTE_ENGINE_RUNS = old; });
+  const calls = httpReplay(t, {}, "Resource not accessible by integration", 403);
+  await assert.rejects(newestGreen("", { allowFixture: false }), /403/);
+  assert.deepEqual(calls, [2_000_000]);
+});

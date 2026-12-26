@@ -51,8 +51,8 @@ export function chooseRun(listing, branch = BRANCH) {
  * pin checker can be tested against a listing instead of the network; without
  * it the public API answers.
  */
-export async function newestGreen(token = "") {
-  const local = (process.env.AVANTE_ENGINE_RUNS || "").trim();
+export async function newestGreen(token = "", { allowFixture = true } = {}) {
+  const local = allowFixture && (process.env.AVANTE_ENGINE_RUNS || "").trim();
   const listing = local
     ? JSON.parse((await import("node:fs")).readFileSync(local, "utf8"))
     : await request(
@@ -62,27 +62,43 @@ export async function newestGreen(token = "") {
   return chooseRun(listing);
 }
 
-async function request(path, token, attempts = 4) {
+// This is a wait budget, not a cap on a server-mandated cooldown. Never
+// shorten a cooldown to fit a job; leave the next scheduled run to try again.
+const WAIT_BUDGET_MS = 15_000;
+export class PinDeferred extends Error {}
+
+async function request(path, token) {
   const headers = {
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   };
-  let last = "";
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+  const start = Date.now();
+  async function read(retried) {
     const response = await fetch(`${API}${path}`, { headers });
     const text = await response.text();
     if (response.ok) return JSON.parse(text);
-    last = `${path} answered ${response.status}: ${text.trim().slice(0, 200)}`;
-    // The public run list shares a small per-address quota and can answer 403
-    // or 429 briefly; wait and ask again before treating it as failure.
-    const rateLimited = response.status === 429 || (response.status === 403 && /rate limit/i.test(text));
-    if (!rateLimited || attempt === attempts) break;
-    const retryAfter = Number(response.headers.get("retry-after"));
-    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt * 1500;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 15000)));
+    const retry = response.headers.get("retry-after");
+    const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+    const limited = response.status === 429 ||
+      (response.status === 403 && (exhausted || retry !== null || /rate limit/i.test(text)));
+    if (!limited) throw new Error(`${path} answered ${response.status}: ${text.trim().slice(0, 200)}`);
+
+    // GitHub documents seconds for Retry-After and UTC epoch seconds for reset.
+    // With no usable future deadline GitHub asks clients to wait at least 1min.
+    const now = Date.now();
+    const reset = response.headers.get("x-ratelimit-reset");
+    const delay = Math.max(
+      /^\d+$/.test(retry ?? "") ? Number(retry) * 1000 : 0,
+      exhausted && /^\d+$/.test(reset ?? "") ? Number(reset) * 1000 - now : 0,
+    ) || 60_000;
+    if (retried || delay > WAIT_BUDGET_MS - (now - start)) {
+      throw new PinDeferred(`Engine pin deferred: GitHub ${response.status}; cooldown ${Math.ceil(delay / 1000)}s. No further request this run.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    return read(true); // at most one retry
   }
-  throw new Error(last);
+  return read(false);
 }
 
 const isMain = process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url);
