@@ -90,10 +90,10 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             gets in a room.
           </>
         }
-        description="LANs, online cups and watch parties we host or cover. Dates are local to the venue; individual fixtures are on the matches desk."
+        description="LANs, online cups and watch parties we host or cover. Calendar dates follow the organisers’ published schedule; individual fixture times are on the matches desk."
         meta={[
           { label: "On the calendar", value: String(events.length) },
-          { label: "Time zone", value: "PHT" },
+          { label: "Calendar filters", value: "PHT" },
         ]}
       />
 

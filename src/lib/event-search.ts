@@ -1,8 +1,9 @@
 type SearchableEvent = {
   name: string;
-  venue: string;
-  city: string;
-  country: string;
+  venue?: string;
+  city?: string;
+  country?: string;
+  platform?: string;
   blurb: string;
 };
 
@@ -22,6 +23,6 @@ export function eventSearchTerms(query: string): string[] {
 
 export function matchesEventSearch(event: SearchableEvent, terms: string[]): boolean {
   if (!terms.length) return true;
-  const text = normalize([event.name, event.venue, event.city, event.country, event.blurb].join(" "));
+  const text = normalize([event.name, event.venue, event.city, event.country, event.platform, event.blurb].join(" "));
   return terms.every((term) => text.includes(term));
 }

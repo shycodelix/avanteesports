@@ -247,18 +247,14 @@ export interface CosplayEntry {
 export type EventFormat = "lan" | "online" | "hybrid";
 export type EventStatus = "on-sale" | "invite-only" | "free-entry" | "sold-out";
 
-export interface EventItem {
+interface EventBase {
   id: string;
   /** Retained in the seed, but excluded from all public calendar views. */
   draft?: true;
   name: string;
   titleId?: TitleId;
-  city: string;
-  country: string;
-  format: EventFormat;
   startDate: string;
   endDate: string;
-  venue: string;
   status?: EventStatus;
   sourceUrl?: string;
   blurb: string;
@@ -269,6 +265,37 @@ export interface EventItem {
    */
   organizer?: { name: string; url: string };
 }
+
+/** Dates when the public can attend a physical competition, not competition dates. */
+export interface EventSpectatorDates {
+  startDate: string;
+  endDate: string;
+  sourceUrl: string;
+}
+
+type PhysicalEvent = {
+  city: string;
+  country: string;
+  venue: string;
+  platform?: never;
+  onlineLocationUrl?: never;
+} & (
+  | { format: "lan"; spectatorDates?: EventSpectatorDates }
+  | { format: "hybrid"; spectatorDates?: never }
+);
+
+type OnlineEvent = {
+  format: "online";
+  city?: never;
+  country?: never;
+  venue?: never;
+  platform?: string;
+  /** Only an organiser-verified virtual venue URL, not the source article. */
+  onlineLocationUrl?: string;
+  spectatorDates?: never;
+};
+
+export type EventItem = EventBase & (PhysicalEvent | OnlineEvent);
 
 export interface StudioProject {
   id: string;

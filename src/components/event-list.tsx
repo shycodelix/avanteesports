@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/components/status-badge";
 import { overlapsEventWindow } from "@/lib/event-window";
+import { eventLocationLabel } from "@/lib/event-location";
 import { eventDayParts, formatDateRange, formatMonth } from "@/lib/format";
 import type { EventItem } from "@/lib/types";
 
@@ -66,8 +67,8 @@ export function EventList({ events, referenceIso }: { events: EventItem[]; refer
                       {event.name}
                     </h3>
                     <p className="mt-1 text-[11px] text-bone/40">
-                      {event.venue !== event.city && `${event.venue} · `}{event.city}, {event.country} ·{" "}
-                      {event.format === "lan" ? "On site" : event.format}
+                      {eventLocationLabel(event)}
+                      {event.format !== "online" && ` · ${event.format === "lan" ? "On site" : event.format}`}
                     </p>
                     <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-bone/55">
                       {event.blurb}
@@ -76,6 +77,14 @@ export function EventList({ events, referenceIso }: { events: EventItem[]; refer
                       <a className="mt-2 inline-block text-xs text-bone/80 underline underline-offset-4" href={event.sourceUrl} aria-label={`Official details for ${event.name}`}>
                         Official details
                       </a>
+                    )}
+                    {event.spectatorDates && (
+                      <p className="mt-2 text-xs text-bone/70">
+                        Public spectator dates: {formatDateRange(event.spectatorDates.startDate, event.spectatorDates.endDate)}.{" "}
+                        <a className="text-bone/80 underline underline-offset-4" href={event.spectatorDates.sourceUrl} aria-label={`Official spectator tickets for ${event.name}`}>
+                          Official tickets
+                        </a>
+                      </p>
                     )}
                   </div>
 
