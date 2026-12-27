@@ -26,6 +26,20 @@ const WORKFLOW = "engine.yml";
 const BRANCH = "master";
 
 /**
+ * The public run list could not be read: a 403/429 rate limit or a network
+ * outage. The caller decides whether the pin/commit relationship is enough;
+ * this error must not be confused with a readable listing that has no green run.
+ */
+export class RunListUnavailableError extends Error {
+  constructor(message, reason) {
+    super(message);
+    this.name = "RunListUnavailableError";
+    this.unavailable = true;
+    this.reason = reason;
+  }
+}
+
+/**
  * The run whose `head_sha` this repository may pin, or null when the listing
  * holds none. `status=success` is the query; the branch, the conclusion and
  * the shape of the sha are read again here, because a re-run, or a run from a
@@ -69,19 +83,33 @@ async function request(path, token, attempts = 4) {
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   };
   let last = "";
+  let rateLimited = false;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const response = await fetch(`${API}${path}`, { headers });
-    const text = await response.text();
+    let response;
+    try {
+      response = await fetch(`${API}${path}`, { headers });
+    } catch (error) {
+      throw new RunListUnavailableError(`${path} could not be reached (${error.message})`, "offline");
+    }
+    let text;
+    try {
+      text = await response.text();
+    } catch (error) {
+      throw new RunListUnavailableError(`${path} response could not be read (${error.message})`, "offline");
+    }
     if (response.ok) return JSON.parse(text);
     last = `${path} answered ${response.status}: ${text.trim().slice(0, 200)}`;
     // The public run list shares a small per-address quota and can answer 403
-    // or 429 briefly; wait and ask again before treating it as failure.
-    const rateLimited = response.status === 429 || (response.status === 403 && /rate limit/i.test(text));
+    // or 429: wait and ask again. If it stays unavailable, the caller gets a
+    // typed error so it can decide by the pin/commit relationship instead of
+    // treating a rate limit as a wrong pin.
+    rateLimited = response.status === 403 || response.status === 429;
     if (!rateLimited || attempt === attempts) break;
     const retryAfter = Number(response.headers.get("retry-after"));
     const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt * 1500;
     await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 15000)));
   }
+  if (rateLimited) throw new RunListUnavailableError(last, "rate-limited");
   throw new Error(last);
 }
 
