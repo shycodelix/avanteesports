@@ -15,7 +15,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = path.join(root, "scripts", "check-engine-pin.mjs");
@@ -280,6 +280,65 @@ test("--remote fails clearly when the remote has no master branch", () => {
     const result = run(f, ["--remote", "--sha", f.onSide]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /has no master branch to compare against/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+/**
+ * A child process whose global fetch always answers 403 rate limit. The checker
+ * itself calls newestGreen, so this fakes the GitHub run-list answer without a
+ * network call. Git fetch is not affected: the git config below maps the real
+ * engine URL onto the fixture remote, so the checker takes the normal remote
+ * path instead of the fixture's no-API shortcut.
+ */
+function runWithRateLimit403(f, args) {
+  const hook = path.join(f.dir, "fetch-403.mjs");
+  writeFileSync(
+    hook,
+    'globalThis.fetch = async () => new Response(JSON.stringify({ message: "API rate limit exceeded" }), { status: 403, headers: { "content-type": "application/json", "retry-after": "0.01" } });\n',
+  );
+  const env = {
+    ...process.env,
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: `url.${f.url}.insteadOf`,
+    GIT_CONFIG_VALUE_0: "https://github.com/shycodelix/avante",
+  };
+  delete env.AVANTE_ENGINE_URL;
+  delete env.AVANTE_ENGINE_RUNS;
+  return spawnSync(process.execPath, ["--import", pathToFileURL(hook).href, path.join("scripts", "check-engine-pin.mjs"), ...args], {
+    cwd: f.consumer,
+    encoding: "utf8",
+    env,
+  });
+}
+
+test("R-543 rate-limited run list does not fail a matching pin; passage uses pin/commit relationship alone", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = runWithRateLimit403(f, ["--remote", "--sha", f.behind]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /is 1 commit behind the tip of origin\/master/);
+    assert.match(result.stdout, /run list unavailable \(rate-limited\)/);
+    assert.match(result.stdout, /passage is decided by the pin\/commit relationship alone/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("R-543 rate-limited run list still fails a pin past the 25-commit drift limit", () => {
+  const f = fixture(INVENTED);
+  try {
+    const seed = path.join(f.dir, "seed");
+    for (let i = 0; i < 26; i += 1) {
+      writeFileSync(path.join(seed, `rate-limit-step-${i}.txt`), `${i}\n`);
+      git(seed, "add", ".");
+      git(seed, "commit", "-qm", `rate limit drift ${i}`);
+    }
+    git(seed, "push", "-q", "origin", "HEAD:master");
+    const result = runWithRateLimit403(f, ["--remote", "--sha", f.behind]);
+    assert.equal(result.status, 1, "a pin past the drift limit must fail even when the run list is rate-limited");
+    assert.match(result.stderr, /refuses a consumer more than 25 commits behind/);
   } finally {
     f.cleanup();
   }

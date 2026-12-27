@@ -29,7 +29,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { newestGreen } from "./engine-revision.mjs";
+import { RunListUnavailableError, newestGreen } from "./engine-revision.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lock = JSON.parse(await readFile(path.join(root, "engine.lock.json"), "utf8"));
@@ -172,7 +172,11 @@ if (remoteMode) {
   // `engine-revision.mjs` gives the pin workflow, so the two cannot disagree.
   //
   // A fixture remote (`AVANTE_ENGINE_URL`) has no runs to consult, so there the
-  // older rule stands: behind the tip is behind.
+  // older rule stands: behind the tip is behind. A genuine 403/429 rate limit
+  // or offline run list is different: the pin is still checked against the
+  // branch and the drift limit, and passage is decided by that relationship
+  // alone. A readable listing with no passing run, or a passing run for another
+  // revision, still fails.
   if (branchHead !== revision) {
     const distance =
       `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of ` +
@@ -196,24 +200,36 @@ if (remoteMode) {
     }
 
     let green = null;
-    let why = "";
+    let unavailable = null;
     try {
       green = await newestGreen((process.env.GITHUB_TOKEN || "").trim());
     } catch (error) {
-      why = `; the engine's run list could not be read (${String(error.message).split("\n")[0]})`;
+      if (error instanceof RunListUnavailableError || error?.unavailable) {
+        unavailable = error;
+      } else {
+        console.error(`${distance}, and the engine's run list could not be read (${String(error.message).split("\n")[0]})`);
+        process.exit(1);
+      }
     }
-    if (!green || green.head_sha !== revision) {
+    if (unavailable) {
+      console.log(
+        `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
+          `(${distance}; run list unavailable (${unavailable.reason || "rate-limited or offline"}): newest passing run not read; ` +
+          `passage is decided by the pin/commit relationship alone: pin is on origin/master within ${DRIFT_LIMIT} commits)`,
+      );
+    } else if (!green || green.head_sha !== revision) {
       console.error(
         `${distance}, and it is not the newest revision whose \`Avante Engine\` run passed ` +
-          `(${green ? green.head_sha : "none found"})${why}`,
+          `(${green ? green.head_sha : "none found"})`,
       );
       process.exit(1);
+    } else {
+      console.log(
+        `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
+          `(${distance}; it is the newest revision whose \`Avante Engine\` run passed, ` +
+          `[#${green.run_number}]; run list read)`,
+      );
     }
-    console.log(
-      `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
-        `(${distance}; it is the newest revision whose \`Avante Engine\` run passed, ` +
-        `[#${green.run_number}])`,
-    );
   } else {
     console.log(
       `Avante Engine ${candidate ? "candidate" : "pinned"} to ${revision} ` +
