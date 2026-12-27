@@ -69,19 +69,40 @@ jobs:
         id: commit
         env:
           REV: ${{ steps.resolved.outputs.revision }}
+          LOCK_SHA256: ${{ steps.resolved.outputs.lock_sha256 }}
         run: |
-          PINNED=$(node -p 'require("./engine.lock.json").revision')
+          if ! PROOF=$(node -e 'const b=require("node:fs").readFileSync("engine.lock.json"); const l=JSON.parse(b); if(l?.repository!=="shycodelix/avante" || typeof l.revision!=="string" || !/^[a-f0-9]{40}$/.test(l.revision)) process.exit(1); console.log(l.revision,require("node:crypto").createHash("sha256").update(b).digest("hex"));'); then
+            echo "::error::engine.lock.json has invalid canonical identity; nothing staged"
+            exit 1
+          fi
+          read -r PINNED ACTUAL_SHA256 <<< "$PROOF"
           if [ "$PINNED" != "$REV" ]; then
             echo "::error::engine.lock.json pins ${PINNED:0:7} but ${REV:0:7} was resolved; the pin did not land"
             exit 1
           fi
-          if git diff --quiet -- engine.lock.json; then
+          if [[ ! "$LOCK_SHA256" =~ ^[a-f0-9]{64}$ || "$ACTUAL_SHA256" != "$LOCK_SHA256" ]]; then
+            echo "::error::engine.lock.json bytes differ from the verified receipt; nothing staged"
+            exit 1
+          fi
+          if ! git diff --cached --quiet -- . ':(exclude)engine.lock.json'; then
+            echo "::error::unrelated staged paths; refusing to include them in a pin commit"
+            exit 1
+          fi
+          if git diff --quiet HEAD -- engine.lock.json; then
+            if ! git diff --cached --quiet HEAD -- engine.lock.json; then
+              echo "::error::staged engine.lock.json differs from the verified no-op; no commit"
+              exit 1
+            fi
             echo "already pinned at $REV; nothing to commit"
             exit 0
           fi
           git config user.name "engine pin"
           git config user.email "actions@users.noreply.github.com"
           git add engine.lock.json
+          if [ "$(git show :engine.lock.json | sha256sum | cut -d ' ' -f1)" != "$LOCK_SHA256" ]; then
+            echo "::error::staged engine.lock.json differs from the verified receipt; no commit"
+            exit 1
+          fi
           git commit -m "chore(engine): pin avante engine @ ${REV:0:7}"
           git push
 

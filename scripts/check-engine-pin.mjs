@@ -7,10 +7,10 @@
  *   node scripts/check-engine-pin.mjs                    the lock's shape only
  *   node scripts/check-engine-pin.mjs .engine-source     a checkout sitting at
  *                                                        the pin
- *   node scripts/check-engine-pin.mjs --remote [dir]     no checkout at all:
- *                                                        fetch origin/master
- *                                                        and check ancestry
- *                                                        there
+ *   node scripts/check-engine-pin.mjs --remote          verify current master
+ *                                                        and its newest green run
+ *   node scripts/check-engine-pin.mjs --remote --branch-only [dir]
+ *                                                        unverified diagnostic
  *
  * `--sha <rev>` checks a candidate revision instead of the one in the lock, so a
  * pin can be tried before it is written.
@@ -34,7 +34,7 @@ import { newestGreen, PinDeferred } from "./engine-revision.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lock = JSON.parse(await readFile(path.join(root, "engine.lock.json"), "utf8"));
 
-if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
+if (lock?.repository !== "shycodelix/avante" || typeof lock.revision !== "string" || !/^[a-f0-9]{40}$/.test(lock.revision)) {
   console.error("engine.lock.json must name shycodelix/avante and pin a full commit SHA");
   process.exit(1);
 }
@@ -43,7 +43,7 @@ if (lock.repository !== "shycodelix/avante" || !/^[a-f0-9]{40}$/.test(lock.revis
 const canonicalUrl = `https://github.com/${lock.repository}`;
 const engineUrl = process.env.AVANTE_ENGINE_URL || canonicalUrl;
 function validateSha(revision) {
-  if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error(`--sha must be a full 40-character sha, got ${JSON.stringify(revision)}`);
+  if (typeof revision !== "string" || !/^[a-f0-9]{40}$/.test(revision)) throw new Error(`--sha must be a full 40-character sha, got ${JSON.stringify(revision)}`);
 }
 
 /** Run git against `checkout`, returning stdout and throwing on failure. */
@@ -56,9 +56,9 @@ function git(checkout, ...argv) {
   });
 }
 
-function onOriginMaster(checkout, revision) {
+function isAncestor(checkout, revision, descendant = "origin/master") {
   try {
-    git(checkout, "merge-base", "--is-ancestor", revision, "origin/master");
+    git(checkout, "merge-base", "--is-ancestor", revision, descendant);
     return true;
   } catch {
     return false;
@@ -83,11 +83,8 @@ function hasCommit(checkout, revision) {
  * fixes, so the fetch has to be able to produce both.
  */
 function fetchOriginMaster(checkout, url = engineUrl) {
-  const attempts = [
-    ["fetch", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*"],
-    ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"],
-  ];
-  const fetched = attempts.some((argv) => {
+  const argv = ["fetch", "--quiet", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"];
+  const fetched = [0, 1].some(() => {
     try {
       git(checkout, ...argv);
       return true;
@@ -105,52 +102,63 @@ function fetchOriginMaster(checkout, url = engineUrl) {
   }
 }
 
-/** One ref snapshot and at most one run listing. A release never trusts a caller-provided receipt. */
-export async function verifyRemote(requested, { release = false, source, label = "Pinned revision" } = {}) {
-  // The public writer may never attest a test remote/listing, even in --dry-run.
-  if (release && (source || process.env.AVANTE_ENGINE_URL || process.env.AVANTE_ENGINE_RUNS)) {
-    throw new Error("Fixture overrides are not allowed for public Engine release pins.");
+/** One fresh ref snapshot and at most one logical run lookup, never a caller-provided receipt. */
+export async function verifyRemote(requested, { release = false, source, branchOnly = false, previous, label = "Pinned revision" } = {}) {
+  // A checkout controlled by the caller or local listing is useful only as an
+  // explicitly unverified diagnostic. Neither can attest public Engine CI.
+  if ((release || !branchOnly) && (source || process.env.AVANTE_ENGINE_URL || process.env.AVANTE_ENGINE_RUNS)) {
+    throw new Error("Fixture overrides and caller checkouts are not allowed for public Engine release pins; use --branch-only for diagnostics.");
   }
-  const url = release ? canonicalUrl : engineUrl;
+  if (branchOnly && (release || requested === undefined)) throw new Error("A branch-only diagnostic requires an explicit pin and cannot release it.");
   if (requested !== undefined) validateSha(requested);
+  if (previous !== undefined) validateSha(previous);
+  // With a diagnostic source checkout the user's own origin is authoritative
+  // for the diagnostic only; never print potentially credentialed origin URLs.
+  const url = branchOnly ? "the diagnostic origin" : canonicalUrl;
   const checkout = source ? path.resolve(root, source) : mkdtempSync(path.join(os.tmpdir(), "avante-pin-"));
   try {
     if (!source) {
       git(checkout, "init", "--quiet");
-      git(checkout, "remote", "add", "origin", url);
+      git(checkout, "remote", "add", "origin", branchOnly ? engineUrl : canonicalUrl);
     }
     fetchOriginMaster(checkout, url);
     const head = git(checkout, "rev-parse", "origin/master").trim();
-    const needGreen = release || requested !== head;
-    // An explicit local diagnostic remote has no run listing by default.
-    // The writer never accepts these diagnostic-only overrides.
-    const fetchGreen = needGreen && (release || !process.env.AVANTE_ENGINE_URL || process.env.AVANTE_ENGINE_RUNS);
     let green;
-    const readGreen = () => newestGreen((process.env.GITHUB_TOKEN || "").trim(), {
-      allowFixture: !release,
-    });
+    const readGreen = () => newestGreen((process.env.GITHUB_TOKEN || "").trim(), { allowFixture: false });
     if (requested === undefined) green = await readGreen();
     const revision = requested ?? green?.head_sha;
     if (!revision) throw new Error("No successful Avante Engine run on master; nothing to pin.");
+    validateSha(revision);
     if (!hasCommit(checkout, revision)) throw new Error(`${label} ${revision} is not in ${url} at all`);
-    if (!onOriginMaster(checkout, revision)) throw new Error(`${label} ${revision} is not on origin/master of ${url}`);
+    if (!isAncestor(checkout, revision)) throw new Error(`${label} ${revision} is not on origin/master of ${url}`);
     const behind = Number(git(checkout, "rev-list", "--count", `${revision}..origin/master`).trim());
     const position = behind
-      ? `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of origin/master (${head}) of ${lock.repository}`
-      : `${label} ${revision} is at the head of origin/master of ${lock.repository}`;
+      ? `${label} ${revision} is ${behind} commit${behind === 1 ? "" : "s"} behind the tip of origin/master (${head}) of ${branchOnly ? url : lock.repository}`
+      : `${label} ${revision} is at the head of origin/master of ${branchOnly ? url : lock.repository}`;
     if (behind > 25) throw new Error(`${position}; the engine's sync refuses a consumer more than 25 commits behind`);
-    if (fetchGreen && requested !== undefined) green = await readGreen();
-    if (needGreen && green?.head_sha !== revision) {
+    if (!branchOnly && requested !== undefined) green = await readGreen();
+    if (!branchOnly && green?.head_sha !== revision) {
       throw new Error(`${position}, and it is not the newest revision whose \`Avante Engine\` run passed (${green?.head_sha ?? "none found"})`);
     }
-    // The listing and Git refs come from different reads: a ref move during
-    // lookup invalidates this snapshot. Don't retry, repin or reuse it later.
-    if (release && git(checkout, "ls-remote", "--exit-code", "origin", "refs/heads/master").split(/\s/)[0] !== head) {
-      throw new PinDeferred("Engine pin deferred: origin/master changed during verification.");
+    // A lagged listing must not move an existing reachable pin backwards, even
+    // though it can report a passing older commit. Invalid/off-master historical
+    // locks are allowed to recover to a verified release.
+    if (release && previous && previous !== revision && hasCommit(checkout, previous) &&
+        isAncestor(checkout, previous) && !isAncestor(checkout, previous, revision)) {
+      throw new PinDeferred("Engine pin deferred: would roll back an existing on-master pin or change its ancestry.");
     }
-    console.log(green
-      ? `${position}; it is the newest revision whose \`Avante Engine\` run passed, [#${green.run_number}]`
-      : `${position}; branch-current only, upstream CI not checked`);
+    // A deleted branch, changed remote ref, or failed live ref read cannot
+    // authorize a release or strict CI check on an earlier snapshot.
+    let liveHead;
+    try {
+      liveHead = git(checkout, "ls-remote", "--exit-code", "origin", "refs/heads/master").split(/\s/)[0];
+    } catch {
+      throw new PinDeferred("Engine pin deferred: live origin/master branch unavailable.");
+    }
+    if (liveHead !== head) throw new PinDeferred("Engine pin deferred: origin/master changed during verification.");
+    console.log(branchOnly
+      ? `${position}; branch-only diagnostic, upstream CI not checked`
+      : `${position}; it is the newest revision whose \`Avante Engine\` run passed, [#${green.run_number}]; run list read`);
     return { revision, green };
   } finally {
     if (!source) {
@@ -168,7 +176,9 @@ async function main() {
   const source = args.find((arg, i) => !arg.startsWith("--") && (shaIndex < 0 || i !== shaIndex + 1));
   const label = shaIndex >= 0 ? "Candidate revision" : "Pinned revision";
   if (args.includes("--remote")) {
-    await verifyRemote(revision, { source, label });
+    await verifyRemote(revision, { source, label, branchOnly: args.includes("--branch-only") });
+  } else if (args.includes("--branch-only")) {
+    throw new Error("--branch-only requires --remote");
   } else if (source) {
     const checkout = path.resolve(root, source);
     let head;
@@ -200,12 +210,12 @@ async function main() {
     })();
     if (!hasRemote) {
       console.log("origin/master is not fetched here; reachability not checked");
-    } else if (!onOriginMaster(checkout, revision)) {
+    } else if (!isAncestor(checkout, revision)) {
       console.error(`${label} ${revision} is not on origin/master of ${checkout}`);
       process.exit(1);
     }
 
-    console.log(`Avante Engine pinned to ${revision}`);
+    console.log(`Avante Engine pinned to ${revision} (checkout only; upstream CI not checked)`);
   } else {
     console.log(`Avante Engine pinned to ${revision} (shape only; pass --remote to check the branch)`);
   }

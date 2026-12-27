@@ -39,7 +39,8 @@ export function chooseRun(listing, branch = BRANCH) {
         entry.head_branch === branch &&
         entry.status === "completed" &&
         entry.conclusion === "success" &&
-        /^[0-9a-f]{40}$/.test(entry.head_sha || ""),
+        typeof entry.head_sha === "string" &&
+        /^[0-9a-f]{40}$/.test(entry.head_sha),
     ) ?? null
   );
 }
@@ -67,6 +68,17 @@ export async function newestGreen(token = "", { allowFixture = true } = {}) {
 const WAIT_BUDGET_MS = 15_000;
 export class PinDeferred extends Error {}
 
+// Unavailable evidence is different from a readable list with no passing
+// run. Release checks always defer, never infer CI from Git ancestry alone.
+export class RunListUnavailableError extends PinDeferred {
+  constructor(reason, message) {
+    super(`Engine pin deferred: run list unavailable (${reason}): ${message}`);
+    this.name = "RunListUnavailableError";
+    this.reason = reason;
+    this.unavailable = true;
+  }
+}
+
 async function request(path, token) {
   const headers = {
     accept: "application/vnd.github+json",
@@ -75,8 +87,13 @@ async function request(path, token) {
   };
   const start = Date.now();
   async function read(retried) {
-    const response = await fetch(`${API}${path}`, { headers });
-    const text = await response.text();
+    let response, text;
+    try {
+      response = await fetch(`${API}${path}`, { headers });
+      text = await response.text();
+    } catch (error) {
+      throw new RunListUnavailableError("offline", String(error.message).split("\n")[0]);
+    }
     if (response.ok) return JSON.parse(text);
     const retry = response.headers.get("retry-after");
     const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
@@ -93,9 +110,10 @@ async function request(path, token) {
       exhausted && /^\d+$/.test(reset ?? "") ? Number(reset) * 1000 - now : 0,
     ) || 60_000;
     if (retried || delay > WAIT_BUDGET_MS - (now - start)) {
-      throw new PinDeferred(`Engine pin deferred: GitHub ${response.status}; cooldown ${Math.ceil(delay / 1000)}s. No further request this run.`);
+      throw new RunListUnavailableError("rate-limited", `GitHub ${response.status}; cooldown ${Math.ceil(delay / 1000)}s. No further request this run.`);
     }
     await new Promise((resolve) => setTimeout(resolve, delay));
+    if (Date.now() - start > WAIT_BUDGET_MS) throw new RunListUnavailableError("rate-limited", "wait budget elapsed; no further request this run.");
     return read(true); // at most one retry
   }
   return read(false);
@@ -107,7 +125,11 @@ if (isMain) {
   const token = (process.env.GITHUB_TOKEN || "").trim();
   const json = process.argv.includes("--json");
 
-  const run = await newestGreen(token);
+  if (process.env.AVANTE_ENGINE_RUNS) {
+    console.error("Fixture listings are not allowed for public Engine run selection.");
+    process.exit(1);
+  }
+  const run = await newestGreen(token, { allowFixture: false });
 
   if (!run) {
     console.error(`No successful ${WORKFLOW} run on ${BRANCH} of ${ENGINE}; nothing to pin.`);

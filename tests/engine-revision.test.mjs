@@ -124,3 +124,12 @@ test("a public release cannot substitute a local fixture for real HTTP evidence"
   await assert.rejects(newestGreen("", { allowFixture: false }), /403/);
   assert.deepEqual(calls, [2_000_000]);
 });
+
+test("R442 non-string run SHA cannot be coerced into successful evidence", () => {
+  assert.equal(chooseRun({ workflow_runs: [run({ head_sha: [sha("a")] })] }), null);
+});
+test("R442 throttle without a usable cooldown defers before waiting or retrying", async (t) => {
+  const calls = httpReplay(t, {}, "secondary rate limit");
+  await assert.rejects(newestGreen(), /defer/i);
+  assert.deepEqual(calls, [2_000_000]);
+});

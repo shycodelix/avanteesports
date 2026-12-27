@@ -10,12 +10,13 @@
    --------------------------------------------------------------------------- */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = path.join(root, "scripts", "check-engine-pin.mjs");
@@ -96,15 +97,15 @@ function fixture(revision, { master = true } = {}) {
 }
 
 function run(f, args, script = "check-engine-pin.mjs", extra = {}) {
+  // Replace transports outside production code. Explicit user-supplied fixture
+  // overrides and branch-only diagnostics are tested separately.
   let env = { ...process.env, AVANTE_ENGINE_URL: f.url, ...extra };
-  if (script === "pin-engine.mjs" && !("AVANTE_ENGINE_URL" in extra)) {
-    // Release code must only see the canonical identity; replace transports
-    // under test rather than exposing a production "trust my fixture" switch.
+  if (!args.includes("--branch-only") && !("AVANTE_ENGINE_URL" in extra)) {
     const mocked = extra.AVANTE_ENGINE_RUNS
       ? installHttpFixture(f, `return Response.json(${readFileSync(extra.AVANTE_ENGINE_RUNS, "utf8")});`).env
-      : extra;
+      : extra.NODE_OPTIONS ? extra : installHttpFixture(f, "return Response.json({ workflow_runs: [] });").env;
     env = {
-      ...process.env, ...mocked, AVANTE_ENGINE_URL: "", AVANTE_ENGINE_RUNS: "",
+      ...process.env, ...extra, ...mocked, AVANTE_ENGINE_URL: "", AVANTE_ENGINE_RUNS: "",
       GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${f.url}.insteadOf`,
       GIT_CONFIG_VALUE_0: "https://github.com/shycodelix/avante",
     };
@@ -133,10 +134,10 @@ function listing(f, green) {
   return file;
 }
 
-test("the tip of master passes --remote", () => {
+test("the tip of master passes an explicitly unverified branch-only diagnostic", () => {
   const f = fixture(INVENTED);
   try {
-    const result = run(f, ["--remote", "--sha", f.tip]);
+    const result = run(f, ["--remote", "--branch-only", "--sha", f.tip]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /at the head of origin\/master/);
     assert.match(result.stdout, /upstream CI not checked/i);
@@ -297,6 +298,67 @@ test("--remote fails clearly when the remote has no master branch", () => {
   }
 });
 
+/**
+ * A child process whose global fetch always answers 403 rate limit. The checker
+ * itself calls newestGreen, so this fakes the GitHub run-list answer without a
+ * network call. Git fetch is not affected: the git config below maps the real
+ * engine URL onto the fixture remote, so the checker takes the normal remote
+ * path instead of the fixture's no-API shortcut.
+ */
+function runWithRateLimit403(f, args) {
+  const hook = path.join(f.dir, "fetch-403.mjs");
+  writeFileSync(
+    hook,
+    'globalThis.fetch = async () => new Response(JSON.stringify({ message: "API rate limit exceeded" }), { status: 403, headers: { "content-type": "application/json", "retry-after": "0.01" } });\n',
+  );
+  const env = {
+    ...process.env,
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: `url.${f.url}.insteadOf`,
+    GIT_CONFIG_VALUE_0: "https://github.com/shycodelix/avante",
+  };
+  delete env.AVANTE_ENGINE_URL;
+  delete env.AVANTE_ENGINE_RUNS;
+  return spawnSync(process.execPath, ["--import", pathToFileURL(hook).href, path.join("scripts", "check-engine-pin.mjs"), ...args], {
+    cwd: f.consumer,
+    encoding: "utf8",
+    env,
+  });
+}
+
+// R-543 intended to distinguish throttling from real drift. A relationship
+// alone does not prove successful CI; the strict release check must defer.
+test("R442: R-543 unavailable listing is deferred, not a green release", () => {
+  const f = fixture(INVENTED);
+  try {
+    const result = runWithRateLimit403(f, ["--remote", "--sha", f.behind]);
+    assert.equal(result.status, 75, result.stderr);
+    assert.match(result.stderr, /defer/i);
+    assert.doesNotMatch(result.stdout, /run list read|newest revision whose/);
+    assert.doesNotMatch(result.stderr, /not the newest|none found/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("R-543 rate-limited run list still fails a pin past the 25-commit drift limit", () => {
+  const f = fixture(INVENTED);
+  try {
+    const seed = path.join(f.dir, "seed");
+    for (let i = 0; i < 26; i += 1) {
+      writeFileSync(path.join(seed, `rate-limit-step-${i}.txt`), `${i}\n`);
+      git(seed, "add", ".");
+      git(seed, "commit", "-qm", `rate limit drift ${i}`);
+    }
+    git(seed, "push", "-q", "origin", "HEAD:master");
+    const result = runWithRateLimit403(f, ["--remote", "--sha", f.behind]);
+    assert.equal(result.status, 1, "a pin past the drift limit must fail even when the run list is rate-limited");
+    assert.match(result.stderr, /refuses a consumer more than 25 commits behind/);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test("engine:pin --dry-run checks a candidate and leaves the lock alone", () => {
   const f = fixture(INVENTED);
   try {
@@ -402,4 +464,228 @@ test("workflow refuses a changed checkout lock that differs from the resolved SH
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stdout, /did not land/);
   assert.equal(git(f.consumer, "rev-parse", "HEAD"), head);
+});
+
+// R442 integration regressions: actual entry scripts, real local Git transport,
+// synthetic HTTP only; a fake cannot provide public release evidence.
+test("R442 strict remote at tip must read the run list even when an ancestor is green", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const http = installHttpFixture(f, `return Response.json(${readFileSync(listing(f, f.behind), "utf8")});`);
+  const r = run(f, ["--remote", "--sha", f.tip], "check-engine-pin.mjs", http.env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /not the newest revision whose .*run passed/);
+  assert.equal(http.count(), "1");
+});
+test("R442 strict remote tip reads one exact green run, not branch-only evidence", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const http = installHttpFixture(f, `return Response.json(${readFileSync(listing(f, f.tip), "utf8")});`);
+  const r = run(f, ["--remote", "--sha", f.tip], "check-engine-pin.mjs", http.env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(http.count(), "1");
+  assert.match(r.stdout, /run list read/);
+  assert.doesNotMatch(r.stdout, /upstream CI not checked/);
+});
+test("R442 strict remote refuses a fixture origin or fixture listing", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const r = run(f, ["--remote", "--sha", f.tip], "check-engine-pin.mjs", { AVANTE_ENGINE_URL: f.url, AVANTE_ENGINE_RUNS: listing(f, f.tip) });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /fixture|diagnostic/i);
+  const diag = run(f, ["--remote", "--branch-only", "--sha", f.tip], "check-engine-pin.mjs", { AVANTE_ENGINE_URL: f.url, AVANTE_ENGINE_RUNS: listing(f, f.tip) });
+  assert.equal(diag.status, 0, diag.stderr);
+  assert.match(diag.stdout, /branch-only.*upstream CI not checked/i);
+  assert.doesNotMatch(diag.stdout, /newest revision whose|run list read/);
+});
+test("R442 strict remote rejects a caller checkout; explicit diagnostic rejects a deleted master", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const source = path.join(f.dir, "snapshot");
+  execFileSync("git", ["clone", "-q", f.url, source], { stdio: "ignore" });
+  const r = run(f, ["--remote", "--sha", f.tip, source], "check-engine-pin.mjs", { AVANTE_ENGINE_URL: f.url, AVANTE_ENGINE_RUNS: listing(f, f.tip) });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /fixture|checkout|diagnostic/i);
+  const good = run(f, ["--remote", "--branch-only", "--sha", f.tip, source]);
+  assert.equal(good.status, 0, good.stderr);
+  git(path.join(f.dir, "remote.git"), "update-ref", "-d", "refs/heads/master");
+  const gone = run(f, ["--remote", "--branch-only", "--sha", f.tip, source]);
+  assert.notEqual(gone.status, 0);
+  assert.match(gone.stderr, /master branch|master.*(changed|unavailable)/i);
+});
+test("R442 strict checker cannot attest an old ref after HTTP lookup moves master", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const remote = path.join(f.dir, "remote.git");
+  const runs = readFileSync(listing(f, f.behind), "utf8");
+  const http = installHttpFixture(f, `execFileSync('git',['-C',${JSON.stringify(remote)},'update-ref','refs/heads/master','${f.onSide}','${f.tip}']); return Response.json(${runs});`);
+  const r = run(f, ["--remote", "--sha", f.behind], "check-engine-pin.mjs", http.env);
+  assert.equal(r.status, 75, r.stderr);
+  assert.match(r.stderr, /master changed/i);
+  assert.equal(http.count(), "1");
+});
+test("R442 strict lookup unavailable (rate, offline, body) never succeeds or writes a lock", t => {
+  for (const expression of [
+    'return new Response("slow", {status:429,headers:{"retry-after":"60"}});',
+    'throw new Error("offline");',
+    'return {text: async () => { throw new Error("body offline"); }};',
+  ]) {
+    const f = fixture(INVENTED); t.after(f.cleanup);
+    const lock = path.join(f.consumer, "engine.lock.json");
+    const original = readFileSync(lock, "utf8");
+    const http = installHttpFixture(f, expression);
+    const r = run(f, ["--remote", "--sha", f.behind], "check-engine-pin.mjs", http.env);
+    assert.equal(r.status, 75, r.stderr);
+    assert.match(r.stderr, /defer/i);
+    assert.doesNotMatch(r.stdout, /run list read|newest revision whose/);
+    assert.equal(http.count(), "1");
+    const w = run(f, ["--latest"], "pin-engine.mjs", http.env);
+    assert.equal(w.status, 75, w.stderr);
+    assert.equal(http.count(), "11");
+    assert.equal(readFileSync(lock, "utf8"), original);
+  }
+});
+test("R442 manual and scheduled release must not roll back an existing on-master pin", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const lock = path.join(f.consumer, "engine.lock.json");
+  const before = JSON.stringify({repository:"shycodelix/avante",revision:f.tip});
+  for (const arg of ["--latest", f.behind]) {
+    writeFileSync(lock, before);
+    const r = run(f, [arg], "pin-engine.mjs", { AVANTE_ENGINE_RUNS: listing(f, f.behind) });
+    assert.equal(r.status, 75, r.stderr);
+    assert.match(r.stderr, /backward|rollback|roll back/i);
+    assert.equal(readFileSync(lock, "utf8"), before);
+  }
+});
+test("R442 malformed SHA array is not proof or a valid lock", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const lock = path.join(f.consumer, "engine.lock.json");
+  const before = readFileSync(lock, "utf8");
+  const http = installHttpFixture(f, `return Response.json({workflow_runs:[{head_branch:"master",status:"completed",conclusion:"success",head_sha:[${JSON.stringify(f.tip)}]}]});`);
+  const r = run(f, ["--latest"], "pin-engine.mjs", http.env);
+  assert.notEqual(r.status, 0);
+  assert.equal(readFileSync(lock, "utf8"), before);
+  const bad = JSON.stringify({ repository: "shycodelix/avante", revision: [f.tip] });
+  writeFileSync(lock, bad);
+  const shape = run(f, [], "check-engine-pin.mjs");
+  assert.notEqual(shape.status, 0);
+  assert.equal(readFileSync(lock, "utf8"), bad);
+});
+test("R442 exact no-op verifies once and returns verified lock bytes digest", t => {
+  const f = fixture(INVENTED); t.after(f.cleanup);
+  const lock = path.join(f.consumer, "engine.lock.json");
+  const before = JSON.stringify({repository:"shycodelix/avante",revision:f.tip});
+  writeFileSync(lock,before);
+  const output=path.join(f.dir,"output");
+  const http=installHttpFixture(f,`return Response.json(${readFileSync(listing(f,f.tip),"utf8")});`);
+  const r=run(f,[f.tip],"pin-engine.mjs",{...http.env,GITHUB_OUTPUT:output});
+  assert.equal(r.status,0,r.stderr);
+  assert.equal(http.count(),"1");
+  assert.equal(readFileSync(lock,"utf8"),before);
+  assert.match(readFileSync(output,"utf8"),new RegExp("lock_sha256="+createHash("sha256").update(before).digest("hex")));
+});
+test("R442 workflow refuses a wrong repository or changed lock bytes before staging", t => {
+  const f=fixture(INVENTED); t.after(f.cleanup);
+  const workflow=readFileSync(path.join(root,".github/workflows/engine-pin.yml"),"utf8");
+  const script=workflow.split("      - name: Commit the pin\n")[1].split("        run: |\n")[1].split("\n      - name:")[0];
+  git(f.consumer,"init","--quiet");
+  git(f.consumer,"config","user.name","pin test");
+  git(f.consumer,"config","user.email","pin@example.com");
+  git(f.consumer,"add","engine.lock.json");
+  git(f.consumer,"commit","-qm","fixture lock");
+  const before=git(f.consumer,"rev-parse","HEAD");
+  const lock=path.join(f.consumer,"engine.lock.json");
+  const correct=JSON.stringify({repository:"shycodelix/avante",revision:f.tip});
+  const wrong=JSON.stringify({repository:"wrong/repository",revision:f.tip});
+  for(const [data,digest] of [[wrong,createHash("sha256").update(wrong).digest("hex")],[correct+"\n",createHash("sha256").update(correct).digest("hex")]]) {
+    writeFileSync(lock,data);
+    const r=spawnSync("bash",["-eu","-c",script],{cwd:f.consumer,encoding:"utf8",env:{...process.env,REV:f.tip,LOCK_SHA256:digest}});
+    assert.equal(r.status,1,r.stderr);
+    assert.equal(git(f.consumer,"rev-parse","HEAD"),before);
+    assert.equal(git(f.consumer,"diff","--cached","--name-only"),"");
+  }
+});
+
+test("R442 standalone resolver refuses fixture-derived public output", t => {
+  const f=fixture(INVENTED); t.after(f.cleanup);
+  const output=path.join(f.dir,"output");
+  const summary=path.join(f.dir,"summary");
+  const r=run(f,["--json"],"engine-revision.mjs",{AVANTE_ENGINE_URL:"",AVANTE_ENGINE_RUNS:listing(f,f.tip),GITHUB_OUTPUT:output,GITHUB_STEP_SUMMARY:summary});
+  assert.notEqual(r.status,0);
+  assert.match(r.stderr,/fixture/i);
+  assert.equal(existsSync(output),false);
+  assert.equal(existsSync(summary),false);
+  assert.doesNotMatch(r.stdout,/head_sha|revision/);
+});
+test("R442 workflow accepts exact verified canonical bytes for both pin change and no-op", t => {
+  const f=fixture(INVENTED); t.after(f.cleanup);
+  const workflow=readFileSync(path.join(root,".github/workflows/engine-pin.yml"),"utf8");
+  const script=workflow.split("      - name: Commit the pin\n")[1].split("        run: |\n")[1].split("\n      - name:")[0];
+  const remote=path.join(f.dir,"local-consumer.git");
+  git(f.dir,"init","--quiet","--bare",remote);
+  git(f.consumer,"init","--quiet");
+  git(f.consumer,"config","user.name","pin test"); git(f.consumer,"config","user.email","pin@example.com");
+  git(f.consumer,"add","engine.lock.json"); git(f.consumer,"commit","-qm","fixture lock");
+  git(f.consumer,"remote","add","origin",remote);
+  git(f.consumer,"push","-q","--set-upstream","origin","HEAD");
+  const lock=path.join(f.consumer,"engine.lock.json");
+  const bytes=JSON.stringify({repository:"shycodelix/avante",revision:f.tip});
+  writeFileSync(lock,bytes);
+  const env={...process.env,REV:f.tip,LOCK_SHA256:createHash("sha256").update(bytes).digest("hex")};
+  const result=spawnSync("bash",["-eu","-c",script],{cwd:f.consumer,encoding:"utf8",env});
+  assert.equal(result.status,0,result.stderr);
+  const commit=git(f.consumer,"rev-parse","HEAD");
+  assert.equal(git(f.consumer,"show","HEAD:engine.lock.json"),bytes);
+  const noop=spawnSync("bash",["-eu","-c",script],{cwd:f.consumer,encoding:"utf8",env});
+  assert.equal(noop.status,0,noop.stderr);
+  assert.equal(git(f.consumer,"rev-parse","HEAD"),commit);
+  assert.match(noop.stdout,/nothing to commit/);
+});
+test("R442 unchanged lock receipt hashes original raw bytes", t => {
+  const f=fixture(INVENTED); t.after(f.cleanup);
+  const lock=path.join(f.consumer,"engine.lock.json");
+  const raw=Buffer.concat([Buffer.from(JSON.stringify({repository:"shycodelix/avante",revision:f.tip}).slice(0,-1)+',"note":"'),Buffer.from([0xff]),Buffer.from('"}')]);
+  writeFileSync(lock,raw);
+  const output=path.join(f.dir,"output");
+  const http=installHttpFixture(f,`return Response.json(${readFileSync(listing(f,f.tip),"utf8")});`);
+  const r=run(f,[f.tip],"pin-engine.mjs",{...http.env,GITHUB_OUTPUT:output});
+  assert.equal(r.status,0,r.stderr);
+  assert.deepEqual(readFileSync(lock),raw);
+  assert.match(readFileSync(output,"utf8"),new RegExp("lock_sha256="+createHash("sha256").update(raw).digest("hex")));
+});
+
+function stagedWorkflowFixture(t, unrelated) {
+  const f=fixture(INVENTED); t.after(f.cleanup);
+  const workflow=readFileSync(path.join(root,".github/workflows/engine-pin.yml"),"utf8");
+  const script=workflow.split("      - name: Commit the pin\n")[1].split("        run: |\n")[1].split("\n      - name:")[0];
+  git(f.consumer,"init","--quiet");
+  git(f.consumer,"config","user.name","pin test");git(f.consumer,"config","user.email","pin@example.com");
+  git(f.consumer,"add","engine.lock.json");git(f.consumer,"commit","-qm","fixture lock");
+  const before=git(f.consumer,"rev-parse","HEAD");
+  const bytes=JSON.stringify({repository:"shycodelix/avante",revision:f.tip});
+  writeFileSync(path.join(f.consumer,"engine.lock.json"),bytes);
+  git(f.consumer,"add","engine.lock.json");
+  if (unrelated) {
+    writeFileSync(path.join(f.consumer,"unrelated.txt"),"untouched staged work");
+    git(f.consumer,"add","unrelated.txt");
+  }
+  // Preserve real Git operations except push. No live or fixture remote is
+  // configured; the wrapper only records whether the workflow attempted it.
+  const bin=path.join(f.dir,"bin");mkdirSync(bin);
+  const marker=path.join(f.dir,"push-attempt");
+  const realGit=execFileSync("which",["git"],{encoding:"utf8"}).trim();
+  writeFileSync(path.join(bin,"git"),`#!/bin/sh\nif [ "$1" = "push" ]; then touch "${marker}"; exit 0; fi\nexec "${realGit}" "$@"\n`,{mode:0o755});
+  const result=spawnSync("bash",["-eu","-c",script],{cwd:f.consumer,encoding:"utf8",env:{...process.env,PATH:bin+path.delimiter+process.env.PATH,REV:f.tip,LOCK_SHA256:createHash("sha256").update(bytes).digest("hex")}});
+  return {f,before,bytes,marker,result};
+}
+test("R442 pre-staged verified lock is compared with HEAD and committed", t => {
+  const {f,before,bytes,marker,result}=stagedWorkflowFixture(t,false);
+  assert.equal(result.status,0,result.stderr);
+  assert.notEqual(git(f.consumer,"rev-parse","HEAD"),before);
+  assert.equal(git(f.consumer,"show","HEAD:engine.lock.json"),bytes);
+  assert.equal(git(f.consumer,"diff-tree","--no-commit-id","--name-only","-r","HEAD"),"engine.lock.json");
+  assert.equal(existsSync(marker),true);
+});
+test("R442 refuses unrelated staged paths before a verified lock commit", t => {
+  const {f,before,marker,result}=stagedWorkflowFixture(t,true);
+  assert.equal(result.status,1,result.stderr);
+  assert.match(result.stdout,/unrelated staged/i);
+  assert.equal(git(f.consumer,"rev-parse","HEAD"),before);
+  assert.equal(git(f.consumer,"diff","--cached","--name-only"),"engine.lock.json\nunrelated.txt");
+  assert.equal(existsSync(marker),false);
 });
