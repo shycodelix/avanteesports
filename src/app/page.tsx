@@ -19,6 +19,7 @@ import { getWireNewsCached } from "@/lib/esports/wire";
 import { formatDateRange } from "@/lib/format";
 import { formatRelAge } from "@avante/feed";
 import { eventDayHref } from "@/lib/event-window";
+import { eventLocationLabel } from "@/lib/event-location";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -102,7 +103,7 @@ export default async function HomePage() {
                   <span className="text-[11px] text-bone/45 tnum">{formatDateRange(event.startDate, event.endDate)}</span>
                   <span>
                     <span className="block text-[15px] leading-snug text-bone">{event.name}</span>
-                    <span className="mt-1 block text-[11px] text-bone/40">{event.venue} · {event.city}, {event.country}</span>
+                    <span className="mt-1 block text-[11px] text-bone/40">{eventLocationLabel(event, { includeDuplicateVenue: true })}</span>
                   </span>
                   {event.status && <StatusBadge status={event.status} className="justify-self-start md:justify-self-end" />}
                 </Link>
@@ -110,6 +111,13 @@ export default async function HomePage() {
                   <SourceCredit
                     label={event.organizer?.name ?? `Official details for ${event.name}`}
                     href={event.sourceUrl}
+                    className="mt-2 md:ml-[174px]"
+                  />
+                )}
+                {event.spectatorDates && (
+                  <SourceCredit
+                    label={`Public spectator dates: ${formatDateRange(event.spectatorDates.startDate, event.spectatorDates.endDate)} · Official tickets`}
+                    href={event.spectatorDates.sourceUrl}
                     className="mt-2 md:ml-[174px]"
                   />
                 )}

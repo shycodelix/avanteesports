@@ -79,6 +79,36 @@ export function breadcrumbJsonLd(crumbs: Crumb[]) {
  * tournaments the desk hosts and third-party ones it covers, so the markup
  * never claims the latter are ours.
  */
+/** Schema.org distinguishes a virtual attendance endpoint from a physical venue.
+ * https://schema.org/VirtualLocation — omit unverified online locations.
+ */
+function eventLocationJsonLd(event: EventItem) {
+  if (event.format !== "online") {
+    return {
+      location: {
+        "@type": "Place",
+        name: event.venue,
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: event.city,
+          addressCountry: event.country,
+        },
+      },
+    };
+  }
+  if (typeof event.onlineLocationUrl === "string" && /^https:\/\/[^/?#@\s\\]+(?:[/?#][^\s\\]*)?$/i.test(event.onlineLocationUrl)) {
+    try {
+      const url = new URL(event.onlineLocationUrl);
+      if (url.protocol === "https:" && url.hostname && !url.username && !url.password) {
+        return { location: { "@type": "VirtualLocation", url: url.href } };
+      }
+    } catch {
+      // An invalid or unknown attendance URL is not evidence of a location.
+    }
+  }
+  return {};
+}
+
 export function eventsJsonLd(events: EventItem[]) {
   const attendanceMode = (format: EventItem["format"]) => {
     if (format === "online") return "https://schema.org/OnlineEventAttendanceMode";
@@ -106,15 +136,7 @@ export function eventsJsonLd(events: EventItem[]) {
         // not the calendar root, which every row would share.
         url: absoluteUrl(eventDayHref(event.startDate)),
         ...(event.sourceUrl ? { sameAs: event.sourceUrl } : {}),
-        location: {
-          "@type": "Place",
-          name: event.venue,
-          address: {
-            "@type": "PostalAddress",
-            addressLocality: event.city,
-            addressCountry: event.country,
-          },
-        },
+        ...eventLocationJsonLd(event),
         ...(event.organizer
           ? {
               organizer: {
