@@ -127,6 +127,8 @@ function withSource(
 export function mapPandaScoreMatch(raw: unknown, fallbackTitleId?: TitleId): BoardMatch | null {
   const root = asRecord(raw);
   if (!root) return null;
+  const providerStatus = asString(root.status)?.toLowerCase() ?? "";
+  if (providerStatus === "canceled" || providerStatus === "postponed") return null;
   const videogame = asRecord(root.videogame);
   const titleId =
     pandaScoreTitleId(videogame) ??
