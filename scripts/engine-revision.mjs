@@ -26,20 +26,6 @@ const WORKFLOW = "engine.yml";
 const BRANCH = "master";
 
 /**
- * The public run list could not be read: a 403/429 rate limit or a network
- * outage. The caller decides whether the pin/commit relationship is enough;
- * this error must not be confused with a readable listing that has no green run.
- */
-export class RunListUnavailableError extends Error {
-  constructor(message, reason) {
-    super(message);
-    this.name = "RunListUnavailableError";
-    this.unavailable = true;
-    this.reason = reason;
-  }
-}
-
-/**
  * The run whose `head_sha` this repository may pin, or null when the listing
  * holds none. `status=success` is the query; the branch, the conclusion and
  * the shape of the sha are read again here, because a re-run, or a run from a
@@ -53,7 +39,8 @@ export function chooseRun(listing, branch = BRANCH) {
         entry.head_branch === branch &&
         entry.status === "completed" &&
         entry.conclusion === "success" &&
-        /^[0-9a-f]{40}$/.test(entry.head_sha || ""),
+        typeof entry.head_sha === "string" &&
+        /^[0-9a-f]{40}$/.test(entry.head_sha),
     ) ?? null
   );
 }
@@ -65,8 +52,8 @@ export function chooseRun(listing, branch = BRANCH) {
  * pin checker can be tested against a listing instead of the network; without
  * it the public API answers.
  */
-export async function newestGreen(token = "") {
-  const local = (process.env.AVANTE_ENGINE_RUNS || "").trim();
+export async function newestGreen(token = "", { allowFixture = true } = {}) {
+  const local = allowFixture && (process.env.AVANTE_ENGINE_RUNS || "").trim();
   const listing = local
     ? JSON.parse((await import("node:fs")).readFileSync(local, "utf8"))
     : await request(
@@ -76,41 +63,60 @@ export async function newestGreen(token = "") {
   return chooseRun(listing);
 }
 
-async function request(path, token, attempts = 4) {
+// This is a wait budget, not a cap on a server-mandated cooldown. Never
+// shorten a cooldown to fit a job; leave the next scheduled run to try again.
+const WAIT_BUDGET_MS = 15_000;
+export class PinDeferred extends Error {}
+
+// Unavailable evidence is different from a readable list with no passing
+// run. Release checks always defer, never infer CI from Git ancestry alone.
+export class RunListUnavailableError extends PinDeferred {
+  constructor(reason, message) {
+    super(`Engine pin deferred: run list unavailable (${reason}): ${message}`);
+    this.name = "RunListUnavailableError";
+    this.reason = reason;
+    this.unavailable = true;
+  }
+}
+
+async function request(path, token) {
   const headers = {
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   };
-  let last = "";
-  let rateLimited = false;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    let response;
+  const start = Date.now();
+  async function read(retried) {
+    let response, text;
     try {
       response = await fetch(`${API}${path}`, { headers });
-    } catch (error) {
-      throw new RunListUnavailableError(`${path} could not be reached (${error.message})`, "offline");
-    }
-    let text;
-    try {
       text = await response.text();
     } catch (error) {
-      throw new RunListUnavailableError(`${path} response could not be read (${error.message})`, "offline");
+      throw new RunListUnavailableError("offline", String(error.message).split("\n")[0]);
     }
     if (response.ok) return JSON.parse(text);
-    last = `${path} answered ${response.status}: ${text.trim().slice(0, 200)}`;
-    // The public run list shares a small per-address quota and can answer 403
-    // or 429: wait and ask again. If it stays unavailable, the caller gets a
-    // typed error so it can decide by the pin/commit relationship instead of
-    // treating a rate limit as a wrong pin.
-    rateLimited = response.status === 403 || response.status === 429;
-    if (!rateLimited || attempt === attempts) break;
-    const retryAfter = Number(response.headers.get("retry-after"));
-    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt * 1500;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 15000)));
+    const retry = response.headers.get("retry-after");
+    const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+    const limited = response.status === 429 ||
+      (response.status === 403 && (exhausted || retry !== null || /rate limit/i.test(text)));
+    if (!limited) throw new Error(`${path} answered ${response.status}: ${text.trim().slice(0, 200)}`);
+
+    // GitHub documents seconds for Retry-After and UTC epoch seconds for reset.
+    // With no usable future deadline GitHub asks clients to wait at least 1min.
+    const now = Date.now();
+    const reset = response.headers.get("x-ratelimit-reset");
+    const delay = Math.max(
+      /^\d+$/.test(retry ?? "") ? Number(retry) * 1000 : 0,
+      exhausted && /^\d+$/.test(reset ?? "") ? Number(reset) * 1000 - now : 0,
+    ) || 60_000;
+    if (retried || delay > WAIT_BUDGET_MS - (now - start)) {
+      throw new RunListUnavailableError("rate-limited", `GitHub ${response.status}; cooldown ${Math.ceil(delay / 1000)}s. No further request this run.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    if (Date.now() - start > WAIT_BUDGET_MS) throw new RunListUnavailableError("rate-limited", "wait budget elapsed; no further request this run.");
+    return read(true); // at most one retry
   }
-  if (rateLimited) throw new RunListUnavailableError(last, "rate-limited");
-  throw new Error(last);
+  return read(false);
 }
 
 const isMain = process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url);
@@ -119,7 +125,11 @@ if (isMain) {
   const token = (process.env.GITHUB_TOKEN || "").trim();
   const json = process.argv.includes("--json");
 
-  const run = await newestGreen(token);
+  if (process.env.AVANTE_ENGINE_RUNS) {
+    console.error("Fixture listings are not allowed for public Engine run selection.");
+    process.exit(1);
+  }
+  const run = await newestGreen(token, { allowFixture: false });
 
   if (!run) {
     console.error(`No successful ${WORKFLOW} run on ${BRANCH} of ${ENGINE}; nothing to pin.`);
