@@ -174,7 +174,7 @@ async function boardWithPandaScoreFixtures() {
   const previousFetch = globalThis.fetch;
   const previousToken = process.env.PANDASCORE_TOKEN;
   const previousLive = process.env.ESPORTS_LIVE;
-  process.env.PANDASCORE_TOKEN = "pandascore-fixture-test-token";
+  process.env.PANDASCORE_TOKEN = "fixture";
   process.env.ESPORTS_LIVE = "1";
   globalThis.fetch = async (rawUrl) => {
     const { pathname } = new URL(String(rawUrl));
